@@ -41,6 +41,12 @@ dependencies:
   window_manager: ^0.5.1
   sqflite: ^2.3.0
   permission_handler: ^11.0.1
+  flutter_bloc: ^9.1.1
+  equatable: ^2.0.8
+  uuid: ^4.5.3
+  path: ^1.9.1
+  google_fonts: ^8.1.0
+  flutter_animate: ^4.5.2
 
 dev_dependencies:
   flutter_test:
