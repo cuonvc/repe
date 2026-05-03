@@ -1,0 +1,30 @@
+import '../../domain/entities/vocab_list.dart';
+
+class VocabListModel extends VocabList {
+  const VocabListModel({
+    required super.id,
+    required super.collectionId,
+    required super.name,
+    super.description,
+    required super.createdAt,
+    required super.updatedAt,
+  });
+
+  factory VocabListModel.fromMap(Map<String, dynamic> map) => VocabListModel(
+        id: map['id'] as String,
+        collectionId: map['collection_id'] as String,
+        name: map['name'] as String,
+        description: map['description'] as String?,
+        createdAt: DateTime.parse(map['created_at'] as String),
+        updatedAt: DateTime.parse(map['updated_at'] as String),
+      );
+
+  Map<String, dynamic> toMap() => {
+        'id': id,
+        'collection_id': collectionId,
+        'name': name,
+        'description': description,
+        'created_at': createdAt.toIso8601String(),
+        'updated_at': updatedAt.toIso8601String(),
+      };
+}
