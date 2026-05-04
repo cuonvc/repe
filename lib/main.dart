@@ -25,7 +25,7 @@ void main() async {
     center: true,
     backgroundColor: Colors.transparent,
     skipTaskbar: false,
-    titleBarStyle: TitleBarStyle.normal,
+    titleBarStyle: TitleBarStyle.hidden,
     title: 'Repe — Vocabulary Learning',
   );
   windowManager.waitUntilReadyToShow(windowOptions, () async {

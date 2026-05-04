@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:window_manager/window_manager.dart';
 import '../../domain/entities/vocab_collection.dart';
 import '../../domain/entities/vocab_item.dart';
 import '../../domain/entities/vocab_list.dart';
@@ -21,6 +22,31 @@ class VocabAppPage extends StatelessWidget {
         final notifier = VocabAppScope.of(context);
         return Scaffold(
           backgroundColor: AppColors.bgPrimary,
+          appBar: const PreferredSize(
+            preferredSize: Size.fromHeight(32),
+            child: WindowCaption(
+              brightness: Brightness.dark,
+              backgroundColor: Colors.transparent,
+              title: Row(
+                children: [
+                  Icon(
+                    Icons.auto_stories,
+                    color: AppColors.accentLight,
+                    size: 16,
+                  ),
+                  SizedBox(width: 8),
+                  Text(
+                    'Repe',
+                    style: TextStyle(
+                      color: AppColors.textPrimary,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
           body: Row(
             children: [
               _Sidebar(notifier: notifier),
@@ -29,9 +55,9 @@ class VocabAppPage extends StatelessWidget {
                 child: notifier.selectedCollection == null
                     ? const _WelcomePanel()
                     : notifier.view == AppView.items &&
-                            notifier.selectedList != null
-                        ? _ItemsPanel(notifier: notifier)
-                        : _ListsPanel(notifier: notifier),
+                          notifier.selectedList != null
+                    ? _ItemsPanel(notifier: notifier)
+                    : _ListsPanel(notifier: notifier),
               ),
             ],
           ),
@@ -70,16 +96,22 @@ class _Sidebar extends StatelessWidget {
                     ),
                     borderRadius: BorderRadius.circular(10),
                   ),
-                  child: const Icon(Icons.auto_stories,
-                      color: Colors.white, size: 20),
+                  child: const Icon(
+                    Icons.auto_stories,
+                    color: Colors.white,
+                    size: 20,
+                  ),
                 ),
                 const SizedBox(width: 12),
-                const Text('REPE',
-                    style: TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.w800,
-                        color: AppColors.textPrimary,
-                        letterSpacing: 2)),
+                const Text(
+                  'REPE',
+                  style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.textPrimary,
+                    letterSpacing: 2,
+                  ),
+                ),
               ],
             ),
           ),
@@ -89,12 +121,15 @@ class _Sidebar extends StatelessWidget {
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                const Text('COLLECTIONS',
-                    style: TextStyle(
-                        fontSize: 10,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.textSecondary,
-                        letterSpacing: 1.2)),
+                const Text(
+                  'COLLECTIONS',
+                  style: TextStyle(
+                    fontSize: 10,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.textSecondary,
+                    letterSpacing: 1.2,
+                  ),
+                ),
                 _IconBtn(
                   icon: Icons.add,
                   tooltip: 'New Collection',
@@ -108,19 +143,21 @@ class _Sidebar extends StatelessWidget {
           Expanded(
             child: notifier.isLoading
                 ? const Center(
-                    child: CircularProgressIndicator(color: AppColors.accent))
+                    child: CircularProgressIndicator(color: AppColors.accent),
+                  )
                 : notifier.collections.isEmpty
-                    ? const _SidebarEmpty()
-                    : ListView.builder(
-                        padding: const EdgeInsets.symmetric(vertical: 8),
-                        itemCount: notifier.collections.length,
-                        itemBuilder: (_, i) => _CollectionTile(
-                          collection: notifier.collections[i],
-                          isSelected: notifier.selectedCollection?.id ==
-                              notifier.collections[i].id,
-                          notifier: notifier,
-                        ),
-                      ),
+                ? const _SidebarEmpty()
+                : ListView.builder(
+                    padding: const EdgeInsets.symmetric(vertical: 8),
+                    itemCount: notifier.collections.length,
+                    itemBuilder: (_, i) => _CollectionTile(
+                      collection: notifier.collections[i],
+                      isSelected:
+                          notifier.selectedCollection?.id ==
+                          notifier.collections[i].id,
+                      notifier: notifier,
+                    ),
+                  ),
           ),
         ],
       ),
@@ -132,13 +169,15 @@ class _SidebarEmpty extends StatelessWidget {
   const _SidebarEmpty();
   @override
   Widget build(BuildContext context) => const Center(
-        child: Padding(
-          padding: EdgeInsets.all(20),
-          child: Text('No collections yet.\nTap + to create one.',
-              textAlign: TextAlign.center,
-              style: TextStyle(color: AppColors.textSecondary, fontSize: 13)),
-        ),
-      );
+    child: Padding(
+      padding: EdgeInsets.all(20),
+      child: Text(
+        'No collections yet.\nTap + to create one.',
+        textAlign: TextAlign.center,
+        style: TextStyle(color: AppColors.textSecondary, fontSize: 13),
+      ),
+    ),
+  );
 }
 
 class _CollectionTile extends StatefulWidget {
@@ -146,10 +185,11 @@ class _CollectionTile extends StatefulWidget {
   final bool isSelected;
   final VocabAppNotifier notifier;
 
-  const _CollectionTile(
-      {required this.collection,
-      required this.isSelected,
-      required this.notifier});
+  const _CollectionTile({
+    required this.collection,
+    required this.isSelected,
+    required this.notifier,
+  });
 
   @override
   State<_CollectionTile> createState() => _CollectionTileState();
@@ -173,8 +213,8 @@ class _CollectionTileState extends State<_CollectionTile> {
             color: widget.isSelected
                 ? AppColors.accentDim
                 : _hovered
-                    ? AppColors.surface
-                    : Colors.transparent,
+                ? AppColors.surface
+                : Colors.transparent,
             borderRadius: BorderRadius.circular(8),
             border: widget.isSelected
                 ? Border.all(color: AppColors.accent.withOpacity(0.4))
@@ -182,39 +222,52 @@ class _CollectionTileState extends State<_CollectionTile> {
           ),
           child: Row(
             children: [
-              Icon(Icons.folder_outlined,
-                  size: 16,
-                  color: widget.isSelected
-                      ? AppColors.accentLight
-                      : AppColors.textSecondary),
+              Icon(
+                Icons.folder_outlined,
+                size: 16,
+                color: widget.isSelected
+                    ? AppColors.accentLight
+                    : AppColors.textSecondary,
+              ),
               const SizedBox(width: 10),
               Expanded(
-                child: Text(widget.collection.name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                        fontSize: 14,
-                        fontWeight: widget.isSelected
-                            ? FontWeight.w600
-                            : FontWeight.w400,
-                        color: widget.isSelected
-                            ? AppColors.textPrimary
-                            : AppColors.textSecondary)),
+                child: Text(
+                  widget.collection.name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: widget.isSelected
+                        ? FontWeight.w600
+                        : FontWeight.w400,
+                    color: widget.isSelected
+                        ? AppColors.textPrimary
+                        : AppColors.textSecondary,
+                  ),
+                ),
               ),
               if (_hovered || widget.isSelected) ...[
                 _IconBtn(
-                    icon: Icons.edit_outlined,
-                    size: 14,
-                    onTap: () => _showCollectionDialog(context, widget.notifier,
-                        existing: widget.collection)),
+                  icon: Icons.edit_outlined,
+                  size: 14,
+                  onTap: () => _showCollectionDialog(
+                    context,
+                    widget.notifier,
+                    existing: widget.collection,
+                  ),
+                ),
                 _IconBtn(
-                    icon: Icons.delete_outline,
-                    size: 14,
-                    color: AppColors.error,
-                    onTap: () => _confirmDelete(context, widget.notifier,
-                        'collection "${widget.collection.name}"',
-                        () => widget.notifier
-                            .deleteCollection(widget.collection.id))),
+                  icon: Icons.delete_outline,
+                  size: 14,
+                  color: AppColors.error,
+                  onTap: () => _confirmDelete(
+                    context,
+                    widget.notifier,
+                    'collection "${widget.collection.name}"',
+                    () =>
+                        widget.notifier.deleteCollection(widget.collection.id),
+                  ),
+                ),
               ],
             ],
           ),
@@ -232,31 +285,38 @@ class _WelcomePanel extends StatelessWidget {
   const _WelcomePanel();
   @override
   Widget build(BuildContext context) => Center(
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          Container(
-            width: 80,
-            height: 80,
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                  colors: [AppColors.accent, AppColors.accentLight]),
-              borderRadius: BorderRadius.circular(24),
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: 80,
+          height: 80,
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(
+              colors: [AppColors.accent, AppColors.accentLight],
             ),
-            child:
-                const Icon(Icons.auto_stories, color: Colors.white, size: 40),
+            borderRadius: BorderRadius.circular(24),
           ),
-          const SizedBox(height: 24),
-          const Text('Welcome to Repe',
-              style: TextStyle(
-                  fontSize: 26,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.textPrimary)),
-          const SizedBox(height: 8),
-          const Text('Select a collection from the sidebar\nor create a new one to get started.',
-              textAlign: TextAlign.center,
-              style:
-                  TextStyle(fontSize: 15, color: AppColors.textSecondary)),
-        ]),
-      );
+          child: const Icon(Icons.auto_stories, color: Colors.white, size: 40),
+        ),
+        const SizedBox(height: 24),
+        const Text(
+          'Welcome to Repe',
+          style: TextStyle(
+            fontSize: 26,
+            fontWeight: FontWeight.w700,
+            color: AppColors.textPrimary,
+          ),
+        ),
+        const SizedBox(height: 8),
+        const Text(
+          'Select a collection from the sidebar\nor create a new one to get started.',
+          textAlign: TextAlign.center,
+          style: TextStyle(fontSize: 15, color: AppColors.textSecondary),
+        ),
+      ],
+    ),
+  );
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -289,7 +349,9 @@ class _ListsPanel extends StatelessWidget {
           child: notifier.currentLists.isEmpty
               ? const _EmptyState(
                   icon: Icons.list_alt_outlined,
-                  message: 'No vocabulary lists yet.\nTap "New List" to create one.')
+                  message:
+                      'No vocabulary lists yet.\nTap "New List" to create one.',
+                )
               : GridView.builder(
                   padding: const EdgeInsets.all(24),
                   gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
@@ -300,7 +362,9 @@ class _ListsPanel extends StatelessWidget {
                   ),
                   itemCount: notifier.currentLists.length,
                   itemBuilder: (_, i) => _ListCard(
-                      list: notifier.currentLists[i], notifier: notifier),
+                    list: notifier.currentLists[i],
+                    notifier: notifier,
+                  ),
                 ),
         ),
       ],
@@ -339,7 +403,12 @@ class _ListCardState extends State<_ListCard> {
                   : AppColors.border,
             ),
             boxShadow: _hovered
-                ? [BoxShadow(color: AppColors.accent.withOpacity(0.15), blurRadius: 12)]
+                ? [
+                    BoxShadow(
+                      color: AppColors.accent.withOpacity(0.15),
+                      blurRadius: 12,
+                    ),
+                  ]
                 : null,
           ),
           child: Column(
@@ -348,61 +417,88 @@ class _ListCardState extends State<_ListCard> {
               Row(
                 children: [
                   Expanded(
-                    child: Text(widget.list.name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                            fontSize: 15,
-                            fontWeight: FontWeight.w600,
-                            color: AppColors.textPrimary)),
+                    child: Text(
+                      widget.list.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.textPrimary,
+                      ),
+                    ),
                   ),
                   _IconBtn(
-                      icon: Icons.edit_outlined,
-                      size: 14,
-                      onTap: () => _showListDialog(context, widget.notifier,
-                          existing: widget.list)),
+                    icon: Icons.edit_outlined,
+                    size: 14,
+                    onTap: () => _showListDialog(
+                      context,
+                      widget.notifier,
+                      existing: widget.list,
+                    ),
+                  ),
                   _IconBtn(
-                      icon: Icons.delete_outline,
-                      size: 14,
-                      color: AppColors.error,
-                      onTap: () => _confirmDelete(
-                          context,
-                          widget.notifier,
-                          'list "${widget.list.name}"',
-                          () => widget.notifier.deleteList(widget.list.id))),
+                    icon: Icons.delete_outline,
+                    size: 14,
+                    color: AppColors.error,
+                    onTap: () => _confirmDelete(
+                      context,
+                      widget.notifier,
+                      'list "${widget.list.name}"',
+                      () => widget.notifier.deleteList(widget.list.id),
+                    ),
+                  ),
                 ],
               ),
               if (widget.list.description != null) ...[
                 const SizedBox(height: 4),
-                Text(widget.list.description!,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                        fontSize: 12, color: AppColors.textSecondary)),
+                Text(
+                  widget.list.description!,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: AppColors.textSecondary,
+                  ),
+                ),
               ],
               const Spacer(),
-              Row(children: [
-                const Icon(Icons.translate,
-                    size: 14, color: AppColors.textSecondary),
-                const SizedBox(width: 4),
-                const Text('Tap to manage items',
-                    style: TextStyle(
-                        fontSize: 12, color: AppColors.textSecondary)),
-                const Spacer(),
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                  decoration: BoxDecoration(
-                    color: AppColors.accentDim,
-                    borderRadius: BorderRadius.circular(20),
+              Row(
+                children: [
+                  const Icon(
+                    Icons.translate,
+                    size: 14,
+                    color: AppColors.textSecondary,
                   ),
-                  child: const Text('Open',
+                  const SizedBox(width: 4),
+                  const Text(
+                    'Tap to manage items',
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+                  const Spacer(),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 3,
+                    ),
+                    decoration: BoxDecoration(
+                      color: AppColors.accentDim,
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: const Text(
+                      'Open',
                       style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w600,
-                          color: AppColors.accentLight)),
-                ),
-              ]),
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.accentLight,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ],
           ),
         ),
@@ -429,41 +525,47 @@ class _ItemsPanel extends StatelessWidget {
         // ── Header ──────────────────────────────────────────────────────────
         _PanelHeader(
           leading: IconButton(
-            icon: const Icon(Icons.arrow_back_ios_new,
-                size: 16, color: AppColors.textSecondary),
+            icon: const Icon(
+              Icons.arrow_back_ios_new,
+              size: 16,
+              color: AppColors.textSecondary,
+            ),
             onPressed: notifier.backToLists,
             tooltip: 'Back to lists',
           ),
           title: list.name,
           subtitle: '${items.length} items',
-          action: Row(children: [
-            OutlinedButton.icon(
-              onPressed: () => _showItemDialog(context, notifier),
-              icon: const Icon(Icons.add, size: 16),
-              label: const Text('Add Item'),
-            ),
-            const SizedBox(width: 8),
-            OutlinedButton.icon(
-              onPressed: () => _showImportDialog(context, notifier),
-              icon: const Icon(Icons.upload_file_outlined, size: 16),
-              label: const Text('Import List'),
-            ),
-            const SizedBox(width: 12),
-            ElevatedButton.icon(
-              onPressed: items.isEmpty
-                  ? null
-                  : () => Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => PracticePage(
-                          listName: list.name,
-                          items: List.of(items),
+          action: Row(
+            children: [
+              OutlinedButton.icon(
+                onPressed: () => _showItemDialog(context, notifier),
+                icon: const Icon(Icons.add, size: 16),
+                label: const Text('Add Item'),
+              ),
+              const SizedBox(width: 8),
+              OutlinedButton.icon(
+                onPressed: () => _showImportDialog(context, notifier),
+                icon: const Icon(Icons.upload_file_outlined, size: 16),
+                label: const Text('Import List'),
+              ),
+              const SizedBox(width: 12),
+              ElevatedButton.icon(
+                onPressed: items.isEmpty
+                    ? null
+                    : () => Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => PracticePage(
+                            listName: list.name,
+                            items: List.of(items),
+                          ),
                         ),
-                      )),
-              icon: const Icon(Icons.play_arrow_rounded, size: 18),
-              label: const Text('Practice'),
-            ),
-          ]),
+                      ),
+                icon: const Icon(Icons.play_arrow_rounded, size: 18),
+                label: const Text('Practice'),
+              ),
+            ],
+          ),
         ),
         const Divider(height: 1),
         // ── Table header ────────────────────────────────────────────────────
@@ -471,32 +573,44 @@ class _ItemsPanel extends StatelessWidget {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 10),
             color: AppColors.surfaceElevated,
-            child: const Row(children: [
-              Expanded(
+            child: const Row(
+              children: [
+                Expanded(
                   flex: 2,
-                  child: Text('KEY',
-                      style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.textSecondary,
-                          letterSpacing: 1))),
-              Expanded(
+                  child: Text(
+                    'KEY',
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.textSecondary,
+                      letterSpacing: 1,
+                    ),
+                  ),
+                ),
+                Expanded(
                   flex: 3,
-                  child: Text('VALUE',
-                      style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.textSecondary,
-                          letterSpacing: 1))),
-              SizedBox(width: 80),
-            ]),
+                  child: Text(
+                    'VALUE',
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.textSecondary,
+                      letterSpacing: 1,
+                    ),
+                  ),
+                ),
+                SizedBox(width: 80),
+              ],
+            ),
           ),
         // ── Items list ───────────────────────────────────────────────────────
         Expanded(
           child: items.isEmpty
               ? const _EmptyState(
                   icon: Icons.translate_outlined,
-                  message: 'No items yet.\nTap "Add Item" to create a key-value pair.')
+                  message:
+                      'No items yet.\nTap "Add Item" to create a key-value pair.',
+                )
               : ListView.separated(
                   padding: const EdgeInsets.symmetric(vertical: 8),
                   itemCount: items.length,
@@ -534,36 +648,52 @@ class _ItemRowState extends State<_ItemRow> {
           children: [
             Expanded(
               flex: 2,
-              child: Text(widget.item.key,
-                  style: const TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w500,
-                      color: AppColors.textPrimary)),
+              child: Text(
+                widget.item.key,
+                style: const TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w500,
+                  color: AppColors.textPrimary,
+                ),
+              ),
             ),
             Expanded(
               flex: 3,
-              child: Text(widget.item.value,
-                  style: const TextStyle(
-                      fontSize: 14, color: AppColors.textSecondary)),
+              child: Text(
+                widget.item.value,
+                style: const TextStyle(
+                  fontSize: 14,
+                  color: AppColors.textSecondary,
+                ),
+              ),
             ),
             SizedBox(
               width: 80,
-              child: Row(mainAxisAlignment: MainAxisAlignment.end, children: [
-                _IconBtn(
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  _IconBtn(
                     icon: Icons.edit_outlined,
                     size: 15,
-                    onTap: () => _showItemDialog(context, widget.notifier,
-                        existing: widget.item)),
-                _IconBtn(
+                    onTap: () => _showItemDialog(
+                      context,
+                      widget.notifier,
+                      existing: widget.item,
+                    ),
+                  ),
+                  _IconBtn(
                     icon: Icons.delete_outline,
                     size: 15,
                     color: AppColors.error,
                     onTap: () => _confirmDelete(
-                        context,
-                        widget.notifier,
-                        '"${widget.item.key}"',
-                        () => widget.notifier.deleteItem(widget.item.id))),
-              ]),
+                      context,
+                      widget.notifier,
+                      '"${widget.item.key}"',
+                      () => widget.notifier.deleteItem(widget.item.id),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ],
         ),
@@ -581,8 +711,12 @@ class _PanelHeader extends StatelessWidget {
   final String title;
   final String? subtitle;
   final Widget? action;
-  const _PanelHeader(
-      {this.leading, required this.title, this.subtitle, this.action});
+  const _PanelHeader({
+    this.leading,
+    required this.title,
+    this.subtitle,
+    this.action,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -591,17 +725,27 @@ class _PanelHeader extends StatelessWidget {
       child: Row(
         children: [
           if (leading != null) ...[leading!, const SizedBox(width: 8)],
-          Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(title,
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                title,
                 style: const TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.textPrimary)),
-            if (subtitle != null)
-              Text(subtitle!,
+                  fontSize: 20,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.textPrimary,
+                ),
+              ),
+              if (subtitle != null)
+                Text(
+                  subtitle!,
                   style: const TextStyle(
-                      fontSize: 12, color: AppColors.textSecondary)),
-          ]),
+                    fontSize: 12,
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+            ],
+          ),
           const Spacer(),
           if (action != null) action!,
         ],
@@ -617,15 +761,23 @@ class _EmptyState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Center(
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          Icon(icon, size: 48, color: AppColors.textSecondary),
-          const SizedBox(height: 16),
-          Text(message,
-              textAlign: TextAlign.center,
-              style: const TextStyle(
-                  fontSize: 14, color: AppColors.textSecondary, height: 1.6)),
-        ]),
-      );
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(icon, size: 48, color: AppColors.textSecondary),
+        const SizedBox(height: 16),
+        Text(
+          message,
+          textAlign: TextAlign.center,
+          style: const TextStyle(
+            fontSize: 14,
+            color: AppColors.textSecondary,
+            height: 1.6,
+          ),
+        ),
+      ],
+    ),
+  );
 }
 
 class _IconBtn extends StatelessWidget {
@@ -644,24 +796,27 @@ class _IconBtn extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Tooltip(
-        message: tooltip ?? '',
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(6),
-          child: Padding(
-            padding: const EdgeInsets.all(4),
-            child: Icon(icon, size: size, color: color),
-          ),
-        ),
-      );
+    message: tooltip ?? '',
+    child: InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(6),
+      child: Padding(
+        padding: const EdgeInsets.all(4),
+        child: Icon(icon, size: size, color: color),
+      ),
+    ),
+  );
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Dialogs
 // ─────────────────────────────────────────────────────────────────────────────
 
-void _showCollectionDialog(BuildContext context, VocabAppNotifier notifier,
-    {VocabCollection? existing}) {
+void _showCollectionDialog(
+  BuildContext context,
+  VocabAppNotifier notifier, {
+  VocabCollection? existing,
+}) {
   final nameCtrl = TextEditingController(text: existing?.name ?? '');
   final descCtrl = TextEditingController(text: existing?.description ?? '');
   showDialog(
@@ -669,9 +824,16 @@ void _showCollectionDialog(BuildContext context, VocabAppNotifier notifier,
     builder: (_) => _FormDialog(
       title: existing == null ? 'New Collection' : 'Edit Collection',
       fields: [
-        _FormField(controller: nameCtrl, label: 'Name', hint: 'e.g. Business English'),
         _FormField(
-            controller: descCtrl, label: 'Description (optional)', hint: ''),
+          controller: nameCtrl,
+          label: 'Name',
+          hint: 'e.g. Business English',
+        ),
+        _FormField(
+          controller: descCtrl,
+          label: 'Description (optional)',
+          hint: '',
+        ),
       ],
       onSave: () {
         if (nameCtrl.text.trim().isEmpty) return;
@@ -686,8 +848,11 @@ void _showCollectionDialog(BuildContext context, VocabAppNotifier notifier,
   );
 }
 
-void _showListDialog(BuildContext context, VocabAppNotifier notifier,
-    {VocabList? existing}) {
+void _showListDialog(
+  BuildContext context,
+  VocabAppNotifier notifier, {
+  VocabList? existing,
+}) {
   final nameCtrl = TextEditingController(text: existing?.name ?? '');
   final descCtrl = TextEditingController(text: existing?.description ?? '');
   showDialog(
@@ -695,9 +860,16 @@ void _showListDialog(BuildContext context, VocabAppNotifier notifier,
     builder: (_) => _FormDialog(
       title: existing == null ? 'New Vocabulary List' : 'Edit List',
       fields: [
-        _FormField(controller: nameCtrl, label: 'Name', hint: 'e.g. Meeting Phrases'),
         _FormField(
-            controller: descCtrl, label: 'Description (optional)', hint: ''),
+          controller: nameCtrl,
+          label: 'Name',
+          hint: 'e.g. Meeting Phrases',
+        ),
+        _FormField(
+          controller: descCtrl,
+          label: 'Description (optional)',
+          hint: '',
+        ),
       ],
       onSave: () {
         if (nameCtrl.text.trim().isEmpty) return;
@@ -712,8 +884,11 @@ void _showListDialog(BuildContext context, VocabAppNotifier notifier,
   );
 }
 
-void _showItemDialog(BuildContext context, VocabAppNotifier notifier,
-    {VocabItem? existing}) {
+void _showItemDialog(
+  BuildContext context,
+  VocabAppNotifier notifier, {
+  VocabItem? existing,
+}) {
   final keyCtrl = TextEditingController(text: existing?.key ?? '');
   final valCtrl = TextEditingController(text: existing?.value ?? '');
   showDialog(
@@ -722,8 +897,7 @@ void _showItemDialog(BuildContext context, VocabAppNotifier notifier,
       title: existing == null ? 'Add Vocabulary Item' : 'Edit Item',
       fields: [
         _FormField(controller: keyCtrl, label: 'Key', hint: 'e.g. Hello'),
-        _FormField(
-            controller: valCtrl, label: 'Value', hint: 'e.g. Xin Chào'),
+        _FormField(controller: valCtrl, label: 'Value', hint: 'e.g. Xin Chào'),
       ],
       onSave: () {
         if (keyCtrl.text.trim().isEmpty || valCtrl.text.trim().isEmpty) return;
@@ -738,8 +912,12 @@ void _showItemDialog(BuildContext context, VocabAppNotifier notifier,
   );
 }
 
-void _confirmDelete(BuildContext context, VocabAppNotifier notifier,
-    String label, VoidCallback onConfirm) {
+void _confirmDelete(
+  BuildContext context,
+  VocabAppNotifier notifier,
+  String label,
+  VoidCallback onConfirm,
+) {
   showDialog(
     context: context,
     builder: (_) => AlertDialog(
@@ -747,9 +925,12 @@ void _confirmDelete(BuildContext context, VocabAppNotifier notifier,
       content: Text('Delete $label? This cannot be undone.'),
       actions: [
         TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Cancel',
-                style: TextStyle(color: AppColors.textSecondary))),
+          onPressed: () => Navigator.pop(context),
+          child: const Text(
+            'Cancel',
+            style: TextStyle(color: AppColors.textSecondary),
+          ),
+        ),
         ElevatedButton(
           style: ElevatedButton.styleFrom(backgroundColor: AppColors.error),
           onPressed: () {
@@ -767,8 +948,11 @@ class _FormDialog extends StatelessWidget {
   final String title;
   final List<_FormField> fields;
   final VoidCallback onSave;
-  const _FormDialog(
-      {required this.title, required this.fields, required this.onSave});
+  const _FormDialog({
+    required this.title,
+    required this.fields,
+    required this.onSave,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -777,47 +961,64 @@ class _FormDialog extends StatelessWidget {
         constraints: const BoxConstraints(maxWidth: 440),
         child: Padding(
           padding: const EdgeInsets.all(28),
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            Align(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Align(
                 alignment: Alignment.centerLeft,
-                child: Text(title,
-                    style: const TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.textPrimary))),
-            const SizedBox(height: 20),
-            ...fields.map((f) => Padding(
+                child: Text(
+                  title,
+                  style: const TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.textPrimary,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 20),
+              ...fields.map(
+                (f) => Padding(
                   padding: const EdgeInsets.only(bottom: 14),
                   child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(f.label,
-                            style: const TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w600,
-                                color: AppColors.textSecondary)),
-                        const SizedBox(height: 6),
-                        TextField(
-                          controller: f.controller,
-                          autofocus: fields.first == f,
-                          style: const TextStyle(color: AppColors.textPrimary),
-                          decoration:
-                              InputDecoration(hintText: f.hint),
-                          onSubmitted: (_) => onSave(),
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        f.label,
+                        style: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.textSecondary,
                         ),
-                      ]),
-                )),
-            const SizedBox(height: 8),
-            Row(mainAxisAlignment: MainAxisAlignment.end, children: [
-              TextButton(
-                  onPressed: () => Navigator.pop(context),
-                  child: const Text('Cancel',
-                      style:
-                          TextStyle(color: AppColors.textSecondary))),
-              const SizedBox(width: 12),
-              ElevatedButton(onPressed: onSave, child: const Text('Save')),
-            ]),
-          ]),
+                      ),
+                      const SizedBox(height: 6),
+                      TextField(
+                        controller: f.controller,
+                        autofocus: fields.first == f,
+                        style: const TextStyle(color: AppColors.textPrimary),
+                        decoration: InputDecoration(hintText: f.hint),
+                        onSubmitted: (_) => onSave(),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 8),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  TextButton(
+                    onPressed: () => Navigator.pop(context),
+                    child: const Text(
+                      'Cancel',
+                      style: TextStyle(color: AppColors.textSecondary),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  ElevatedButton(onPressed: onSave, child: const Text('Save')),
+                ],
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -828,9 +1029,13 @@ class _FormField {
   final TextEditingController controller;
   final String label;
   final String hint;
-  const _FormField(
-      {required this.controller, required this.label, required this.hint});
+  const _FormField({
+    required this.controller,
+    required this.label,
+    required this.hint,
+  });
 }
+
 void _showImportDialog(BuildContext context, VocabAppNotifier notifier) {
   showDialog(
     context: context,
@@ -859,8 +1064,7 @@ class _ImportDialogState extends State<_ImportDialog> {
 
   /// Resolve the item-separator string into the actual separator.
   /// Supports the literal token \n for newline.
-  String get _resolvedItemSep =>
-      _itemSepCtrl.text.replaceAll(r'\n', '\n');
+  String get _resolvedItemSep => _itemSepCtrl.text.replaceAll(r'\n', '\n');
 
   /// Parse the pasted text into key-value pairs using current rules.
   List<(String, String)> get _preview {
@@ -886,7 +1090,9 @@ class _ImportDialogState extends State<_ImportDialog> {
 
   Future<void> _save() async {
     final pairs = _preview;
-    final valid = pairs.where((p) => p.$1.isNotEmpty && p.$2.isNotEmpty).toList();
+    final valid = pairs
+        .where((p) => p.$1.isNotEmpty && p.$2.isNotEmpty)
+        .toList();
     if (valid.isEmpty) return;
     setState(() => _isSaving = true);
     for (final p in valid) {
@@ -906,7 +1112,9 @@ class _ImportDialogState extends State<_ImportDialog> {
   @override
   Widget build(BuildContext context) {
     final pairs = _preview;
-    final validCount = pairs.where((p) => p.$1.isNotEmpty && p.$2.isNotEmpty).length;
+    final validCount = pairs
+        .where((p) => p.$1.isNotEmpty && p.$2.isNotEmpty)
+        .length;
     final invalidCount = pairs.where((p) => p.$2.isEmpty).length;
 
     return Dialog(
@@ -920,18 +1128,27 @@ class _ImportDialogState extends State<_ImportDialog> {
               // ── Title ──────────────────────────────────────────────────────
               Row(
                 children: [
-                  const Icon(Icons.upload_file_outlined,
-                      color: AppColors.accentLight, size: 20),
+                  const Icon(
+                    Icons.upload_file_outlined,
+                    color: AppColors.accentLight,
+                    size: 20,
+                  ),
                   const SizedBox(width: 10),
-                  const Text('Import Vocabulary List',
-                      style: TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.textPrimary)),
+                  const Text(
+                    'Import Vocabulary List',
+                    style: TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.textPrimary,
+                    ),
+                  ),
                   const Spacer(),
                   IconButton(
-                    icon: const Icon(Icons.close,
-                        size: 18, color: AppColors.textSecondary),
+                    icon: const Icon(
+                      Icons.close,
+                      size: 18,
+                      color: AppColors.textSecondary,
+                    ),
                     onPressed: () => Navigator.pop(context),
                     tooltip: 'Cancel',
                   ),
@@ -971,11 +1188,14 @@ class _ImportDialogState extends State<_ImportDialog> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Text('Paste text',
-                              style: TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w600,
-                                  color: AppColors.textSecondary)),
+                          const Text(
+                            'Paste text',
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.textSecondary,
+                            ),
+                          ),
                           const SizedBox(height: 6),
                           Expanded(
                             child: TextField(
@@ -983,7 +1203,9 @@ class _ImportDialogState extends State<_ImportDialog> {
                               maxLines: null,
                               expands: true,
                               style: const TextStyle(
-                                  fontSize: 13, color: AppColors.textPrimary),
+                                fontSize: 13,
+                                color: AppColors.textPrimary,
+                              ),
                               decoration: const InputDecoration(
                                 hintText:
                                     'Hello - Xin Chào\nGoodbye - Tạm biệt\nThank you - Cảm ơn',
@@ -1003,40 +1225,57 @@ class _ImportDialogState extends State<_ImportDialog> {
                         children: [
                           Row(
                             children: [
-                              const Text('Preview',
-                                  style: TextStyle(
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w600,
-                                      color: AppColors.textSecondary)),
+                              const Text(
+                                'Preview',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                  color: AppColors.textSecondary,
+                                ),
+                              ),
                               const Spacer(),
                               if (pairs.isNotEmpty) ...[
                                 Container(
                                   padding: const EdgeInsets.symmetric(
-                                      horizontal: 8, vertical: 2),
+                                    horizontal: 8,
+                                    vertical: 2,
+                                  ),
                                   decoration: BoxDecoration(
-                                    color: AppColors.success.withValues(alpha: 0.15),
+                                    color: AppColors.success.withValues(
+                                      alpha: 0.15,
+                                    ),
                                     borderRadius: BorderRadius.circular(12),
                                   ),
-                                  child: Text('$validCount valid',
-                                      style: const TextStyle(
-                                          fontSize: 11,
-                                          color: AppColors.success,
-                                          fontWeight: FontWeight.w600)),
+                                  child: Text(
+                                    '$validCount valid',
+                                    style: const TextStyle(
+                                      fontSize: 11,
+                                      color: AppColors.success,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
                                 ),
                                 if (invalidCount > 0) ...[
                                   const SizedBox(width: 6),
                                   Container(
                                     padding: const EdgeInsets.symmetric(
-                                        horizontal: 8, vertical: 2),
+                                      horizontal: 8,
+                                      vertical: 2,
+                                    ),
                                     decoration: BoxDecoration(
-                                      color: AppColors.error.withValues(alpha: 0.15),
+                                      color: AppColors.error.withValues(
+                                        alpha: 0.15,
+                                      ),
                                       borderRadius: BorderRadius.circular(12),
                                     ),
-                                    child: Text('$invalidCount missing value',
-                                        style: const TextStyle(
-                                            fontSize: 11,
-                                            color: AppColors.error,
-                                            fontWeight: FontWeight.w600)),
+                                    child: Text(
+                                      '$invalidCount missing value',
+                                      style: const TextStyle(
+                                        fontSize: 11,
+                                        color: AppColors.error,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
                                   ),
                                 ],
                               ],
@@ -1048,16 +1287,18 @@ class _ImportDialogState extends State<_ImportDialog> {
                               decoration: BoxDecoration(
                                 color: AppColors.surface,
                                 borderRadius: BorderRadius.circular(10),
-                                border:
-                                    Border.all(color: AppColors.border),
+                                border: Border.all(color: AppColors.border),
                               ),
                               child: pairs.isEmpty
                                   ? const Center(
                                       child: Text(
-                                          'Parsed items will appear here.',
-                                          style: TextStyle(
-                                              fontSize: 13,
-                                              color: AppColors.textSecondary)))
+                                        'Parsed items will appear here.',
+                                        style: TextStyle(
+                                          fontSize: 13,
+                                          color: AppColors.textSecondary,
+                                        ),
+                                      ),
+                                    )
                                   : ListView.separated(
                                       padding: const EdgeInsets.all(8),
                                       itemCount: pairs.length,
@@ -1068,13 +1309,17 @@ class _ImportDialogState extends State<_ImportDialog> {
                                         final isInvalid = value.isEmpty;
                                         return Padding(
                                           padding: const EdgeInsets.symmetric(
-                                              horizontal: 10, vertical: 8),
+                                            horizontal: 10,
+                                            vertical: 8,
+                                          ),
                                           child: Row(
                                             children: [
                                               Icon(
                                                 isInvalid
-                                                    ? Icons.warning_amber_rounded
-                                                    : Icons.check_circle_outline,
+                                                    ? Icons
+                                                          .warning_amber_rounded
+                                                    : Icons
+                                                          .check_circle_outline,
                                                 size: 14,
                                                 color: isInvalid
                                                     ? AppColors.error
@@ -1082,37 +1327,44 @@ class _ImportDialogState extends State<_ImportDialog> {
                                               ),
                                               const SizedBox(width: 8),
                                               Expanded(
-                                                child: Text(key,
-                                                    style: TextStyle(
-                                                        fontSize: 13,
-                                                        fontWeight:
-                                                            FontWeight.w500,
-                                                        color: isInvalid
-                                                            ? AppColors.error
-                                                            : AppColors
-                                                                .textPrimary)),
+                                                child: Text(
+                                                  key,
+                                                  style: TextStyle(
+                                                    fontSize: 13,
+                                                    fontWeight: FontWeight.w500,
+                                                    color: isInvalid
+                                                        ? AppColors.error
+                                                        : AppColors.textPrimary,
+                                                  ),
+                                                ),
                                               ),
                                               if (!isInvalid) ...[
                                                 const Icon(
-                                                    Icons.arrow_forward,
-                                                    size: 12,
-                                                    color:
-                                                        AppColors.textSecondary),
+                                                  Icons.arrow_forward,
+                                                  size: 12,
+                                                  color:
+                                                      AppColors.textSecondary,
+                                                ),
                                                 const SizedBox(width: 8),
                                                 Expanded(
-                                                  child: Text(value,
-                                                      style: const TextStyle(
-                                                          fontSize: 13,
-                                                          color: AppColors
-                                                              .textSecondary)),
+                                                  child: Text(
+                                                    value,
+                                                    style: const TextStyle(
+                                                      fontSize: 13,
+                                                      color: AppColors
+                                                          .textSecondary,
+                                                    ),
+                                                  ),
                                                 ),
                                               ] else
-                                                const Text('no value',
-                                                    style: TextStyle(
-                                                        fontSize: 11,
-                                                        color: AppColors.error,
-                                                        fontStyle:
-                                                            FontStyle.italic)),
+                                                const Text(
+                                                  'no value',
+                                                  style: TextStyle(
+                                                    fontSize: 11,
+                                                    color: AppColors.error,
+                                                    fontStyle: FontStyle.italic,
+                                                  ),
+                                                ),
                                             ],
                                           ),
                                         );
@@ -1132,27 +1384,30 @@ class _ImportDialogState extends State<_ImportDialog> {
                 mainAxisAlignment: MainAxisAlignment.end,
                 children: [
                   TextButton(
-                    onPressed:
-                        _isSaving ? null : () => Navigator.pop(context),
-                    child: const Text('Cancel',
-                        style:
-                            TextStyle(color: AppColors.textSecondary)),
+                    onPressed: _isSaving ? null : () => Navigator.pop(context),
+                    child: const Text(
+                      'Cancel',
+                      style: TextStyle(color: AppColors.textSecondary),
+                    ),
                   ),
                   const SizedBox(width: 12),
                   ElevatedButton.icon(
-                    onPressed: (_isSaving || validCount == 0)
-                        ? null
-                        : _save,
+                    onPressed: (_isSaving || validCount == 0) ? null : _save,
                     icon: _isSaving
                         ? const SizedBox(
                             width: 14,
                             height: 14,
                             child: CircularProgressIndicator(
-                                strokeWidth: 2, color: Colors.white))
+                              strokeWidth: 2,
+                              color: Colors.white,
+                            ),
+                          )
                         : const Icon(Icons.save_outlined, size: 16),
-                    label: Text(_isSaving
-                        ? 'Saving…'
-                        : 'Import $validCount item${validCount == 1 ? '' : 's'}'),
+                    label: Text(
+                      _isSaving
+                          ? 'Saving…'
+                          : 'Import $validCount item${validCount == 1 ? '' : 's'}',
+                    ),
                   ),
                 ],
               ),
@@ -1181,20 +1436,28 @@ class _RuleField extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label,
-            style: const TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-                color: AppColors.textSecondary)),
+        Text(
+          label,
+          style: const TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.w600,
+            color: AppColors.textSecondary,
+          ),
+        ),
         const SizedBox(height: 6),
         TextField(
           controller: controller,
-          style:
-              const TextStyle(fontSize: 13, color: AppColors.textPrimary, fontFamily: 'monospace'),
+          style: const TextStyle(
+            fontSize: 13,
+            color: AppColors.textPrimary,
+            fontFamily: 'monospace',
+          ),
           decoration: InputDecoration(
             hintText: hint,
-            contentPadding:
-                const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: 12,
+              vertical: 10,
+            ),
           ),
           onChanged: onChanged,
         ),
