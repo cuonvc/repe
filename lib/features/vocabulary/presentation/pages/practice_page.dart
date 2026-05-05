@@ -42,7 +42,6 @@ class _PracticePageState extends State<PracticePage>
   void _onNotifierChange() {
     if (_notifier.isWrong) {
       _shakeCtrl.forward(from: 0);
-      _answerCtrl.clear();
     } else if (_notifier.isCorrect) {
       _answerCtrl.clear();
     }

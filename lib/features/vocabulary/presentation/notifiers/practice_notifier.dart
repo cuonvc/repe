@@ -61,10 +61,8 @@ class PracticeNotifier extends ChangeNotifier {
       _showHint = false;
       notifyListeners();
 
-      // Auto-skip after brief delay: move to end of queue
-      Future.delayed(const Duration(milliseconds: 700), () {
-        final moved = _queue.removeAt(0);
-        _queue.add(moved);
+      // Clear wrong state after a delay to allow retry
+      Future.delayed(const Duration(milliseconds: 1200), () {
         _isWrong = false;
         notifyListeners();
       });
