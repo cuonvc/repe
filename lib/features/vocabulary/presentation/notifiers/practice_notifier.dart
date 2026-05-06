@@ -1,22 +1,31 @@
 import 'package:flutter/foundation.dart';
 import '../../domain/entities/vocab_item.dart';
 
+class PracticeItem {
+  final VocabItem item;
+  int retryDelay;
+
+  PracticeItem(this.item, {this.retryDelay = 0});
+}
+
 class PracticeNotifier extends ChangeNotifier {
-  final List<VocabItem> _queue;
+  final List<PracticeItem> _queue;
   final int _totalItems;
 
   PracticeNotifier(List<VocabItem> items)
-      : _queue = List.of(items),
-        _totalItems = items.length;
-
+      : _totalItems = items.length,
+        _queue = (List<VocabItem>.from(items)..shuffle())
+            .map((i) => PracticeItem(i))
+            .toList();
   bool _showHint = false;
   bool _isWrong = false;
   bool _isCorrect = false;
   bool _isComplete = false;
+  bool _currentWasMistaken = false; // Theo dõi xem item hiện tại có bị sai lần nào không
 
   // ── Getters ───────────────────────────────────────────────────────────────
 
-  VocabItem? get currentItem => _queue.isEmpty ? null : _queue.first;
+  VocabItem? get currentItem => _queue.isEmpty ? null : _queue.first.item;
   bool get showHint => _showHint;
   bool get isWrong => _isWrong;
   bool get isCorrect => _isCorrect;
@@ -24,8 +33,7 @@ class PracticeNotifier extends ChangeNotifier {
   int get remaining => _queue.length;
   int get totalItems => _totalItems;
   int get completedItems => _totalItems - _queue.length;
-  double get progress =>
-      _totalItems == 0 ? 1.0 : completedItems / _totalItems;
+  double get progress => _totalItems == 0 ? 1.0 : completedItems / _totalItems;
 
   // ── Actions ───────────────────────────────────────────────────────────────
 
@@ -35,14 +43,32 @@ class PracticeNotifier extends ChangeNotifier {
   }
 
   /// Submit an answer. Returns true if correct.
+  ///
+  /// **Correct** → item is permanently removed from the queue.
+  /// **Wrong**   → item is reinserted after an adaptive offset, then the
+  ///               counter increments so the *next* encounter uses a longer delay:
+  ///   - 0 prior reinserts → 2 positions later
+  ///   - 1 prior reinsert  → 4 positions later
+  ///   - 2 prior reinserts → 6 positions later
+  ///   - 3+ prior reinserts → pushed ¾ toward the end (reduced frequency)
   bool submit(String answer) {
-    final item = currentItem;
-    if (item == null) return false;
+    final current = _queue.isNotEmpty ? _queue.first : null;
+    if (current == null) return false;
 
-    final valueWords = item.value.split(',').map((w) => w.trim().toLowerCase()).where((w) => w.isNotEmpty).toSet();
-    final answerWords = answer.split(',').map((w) => w.trim().toLowerCase()).where((w) => w.isNotEmpty).toList();
+    final valueWords = current.item.value
+        .split(',')
+        .map((w) => w.trim().toLowerCase())
+        .where((w) => w.isNotEmpty)
+        .toSet();
+    final answerWords = answer
+        .split(',')
+        .map((w) => w.trim().toLowerCase())
+        .where((w) => w.isNotEmpty)
+        .toList();
 
-    final correct = answerWords.isNotEmpty && answerWords.every((w) => valueWords.contains(w));
+    final correct =
+        answerWords.isNotEmpty &&
+        answerWords.every((w) => valueWords.contains(w));
 
     if (correct) {
       _isCorrect = true;
@@ -51,7 +77,19 @@ class PracticeNotifier extends ChangeNotifier {
       notifyListeners();
 
       Future.delayed(const Duration(milliseconds: 600), () {
-        _queue.removeAt(0);
+        if (_queue.isEmpty) return;
+
+        final completed = _queue.removeAt(0);
+
+        if (_currentWasMistaken) {
+          // Nếu đã từng sai trong lần encounter này, đẩy về sau
+          final insertIndex = _adaptiveOffset(completed.retryDelay);
+          completed.retryDelay++; // Tăng counter cho lần gặp sau
+          _queue.insert(insertIndex, completed);
+        }
+        // Nếu chưa từng sai, item biến mất (hoàn thành)
+
+        _currentWasMistaken = false; // Reset cho item tiếp theo
         _isCorrect = false;
         if (_queue.isEmpty) _isComplete = true;
         notifyListeners();
@@ -59,9 +97,10 @@ class PracticeNotifier extends ChangeNotifier {
     } else {
       _isWrong = true;
       _showHint = false;
+      _currentWasMistaken = true; // Đánh dấu đã bị sai
+
       notifyListeners();
 
-      // Clear wrong state after a delay to allow retry
       Future.delayed(const Duration(milliseconds: 1200), () {
         _isWrong = false;
         notifyListeners();
@@ -71,19 +110,41 @@ class PracticeNotifier extends ChangeNotifier {
     return correct;
   }
 
-  /// Manual skip: move current item to end of queue.
+  /// Skip the current item — treated as a miss with the same adaptive delay.
   void skip() {
     if (_queue.isEmpty) return;
+
     final moved = _queue.removeAt(0);
-    _queue.add(moved);
+    final insertIndex = _adaptiveOffset(moved.retryDelay);
+    moved.retryDelay++;
+    _queue.insert(insertIndex, moved);
+
+    _currentWasMistaken = false; // Reset cho item tiếp theo
     _showHint = false;
     _isWrong = false;
     _isCorrect = false;
     notifyListeners();
   }
 
-  void reset() {
-    // Cannot reset because original list is not stored;
-    // caller should create a new PracticeNotifier.
+  // ── Adaptive offset ───────────────────────────────────────────────────────
+
+  /// Returns the insertion index for an item that has been reinserted
+  /// [retryCount] times before (i.e. how many prior reinserts it has had).
+  ///
+  /// | Prior reinserts | Offset          |
+  /// |-----------------|------------------|
+  /// | 0 (first miss)  | 2 items later   |
+  /// | 1               | 4 items later   |
+  /// | 2               | 6 items later   |
+  /// | 3+              | ≈75% toward end |
+  int _adaptiveOffset(int retryCount) {
+    final qLen = _queue.length;
+    if (retryCount == 0) return 2.clamp(0, qLen);
+    if (retryCount == 1) return 4.clamp(0, qLen);
+    if (retryCount == 2) return 6.clamp(0, qLen);
+    // 3+ reinserts: push toward end to reduce spam frequency
+    return ((qLen * 0.75).round()).clamp(6, qLen);
   }
+
+  void reset() {}
 }
