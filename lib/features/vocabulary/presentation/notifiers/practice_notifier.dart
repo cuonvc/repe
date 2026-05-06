@@ -12,8 +12,9 @@ class PracticeNotifier extends ChangeNotifier {
   final List<PracticeItem> _queue;
   final int _totalItems;
 
-  PracticeNotifier(List<VocabItem> items)
+  PracticeNotifier(List<VocabItem> items, {bool isSwapped = false})
       : _totalItems = items.length,
+        _isSwapped = isSwapped,
         _queue = (List<VocabItem>.from(items)..shuffle())
             .map((i) => PracticeItem(i))
             .toList();
@@ -22,6 +23,7 @@ class PracticeNotifier extends ChangeNotifier {
   bool _isCorrect = false;
   bool _isComplete = false;
   bool _currentWasMistaken = false; // Theo dõi xem item hiện tại có bị sai lần nào không
+  bool _isSwapped = false; // Chế độ Key -> Value hay ngược lại
 
   // ── Getters ───────────────────────────────────────────────────────────────
 
@@ -34,11 +36,25 @@ class PracticeNotifier extends ChangeNotifier {
   int get totalItems => _totalItems;
   int get completedItems => _totalItems - _queue.length;
   double get progress => _totalItems == 0 ? 1.0 : completedItems / _totalItems;
+  bool get isSwapped => _isSwapped;
+
+  /// Nội dung hiển thị làm câu hỏi (tùy theo chế độ swap)
+  String get displayQuestion =>
+      _isSwapped ? (currentItem?.value ?? "") : (currentItem?.key ?? "");
+
+  /// Nội dung gợi ý (tùy theo chế độ swap)
+  String get displayHint =>
+      _isSwapped ? (currentItem?.key ?? "") : (currentItem?.value ?? "");
 
   // ── Actions ───────────────────────────────────────────────────────────────
 
   void toggleHint() {
     _showHint = !_showHint;
+    notifyListeners();
+  }
+
+  void toggleSwap() {
+    _isSwapped = !_isSwapped;
     notifyListeners();
   }
 
@@ -55,7 +71,9 @@ class PracticeNotifier extends ChangeNotifier {
     final current = _queue.isNotEmpty ? _queue.first : null;
     if (current == null) return false;
 
-    final valueWords = current.item.value
+    final targetValue = _isSwapped ? current.item.key : current.item.value;
+
+    final valueWords = targetValue
         .split(',')
         .map((w) => w.trim().toLowerCase())
         .where((w) => w.isNotEmpty)

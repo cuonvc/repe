@@ -549,20 +549,111 @@ class _ItemsPanel extends StatelessWidget {
                 label: const Text('Import List'),
               ),
               const SizedBox(width: 12),
-              ElevatedButton.icon(
-                onPressed: items.isEmpty
-                    ? null
-                    : () => Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) => PracticePage(
-                            listName: list.name,
-                            items: List.of(items),
+              Container(
+                height: 32, // Chiều cao tiêu chuẩn của nút
+                clipBehavior: Clip.antiAlias,
+                decoration: BoxDecoration(
+                  color: AppColors.accent,
+                  borderRadius: BorderRadius.circular(10),
+                  boxShadow: [
+                    BoxShadow(
+                      color: AppColors.accent.withOpacity(0.3),
+                      blurRadius: 8,
+                      offset: const Offset(0, 2),
+                    ),
+                  ],
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Material(
+                      color: Colors.transparent,
+                      child: InkWell(
+                        onTap: items.isEmpty
+                            ? null
+                            : () => Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (_) => PracticePage(
+                                    listName: list.name,
+                                    items: List.of(items),
+                                    initialIsSwapped: false,
+                                  ),
+                                ),
+                              ),
+                        child: const Padding(
+                          padding: EdgeInsets.symmetric(horizontal: 16),
+                          child: Center(
+                            child: Row(
+                              children: [
+                                Icon(
+                                  Icons.play_arrow_rounded,
+                                  color: Colors.white,
+                                  size: 18, // Nhỏ hơn một chút để tinh tế
+                                ),
+                                SizedBox(width: 6),
+                                Text(
+                                  'Practice',
+                                  style: TextStyle(
+                                    color: Colors.white,
+                                    fontWeight: FontWeight.w600,
+                                    fontSize: 13, // Nhỏ hơn một chút
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
                         ),
                       ),
-                icon: const Icon(Icons.play_arrow_rounded, size: 18),
-                label: const Text('Practice'),
+                    ),
+                    VerticalDivider(
+                      width: 1,
+                      thickness: 1,
+                      color: Colors.white.withOpacity(0.2),
+                      indent: 10,
+                      endIndent: 10,
+                    ),
+                    Theme(
+                      data: Theme.of(
+                        context,
+                      ).copyWith(hoverColor: Colors.white.withOpacity(0.1)),
+                      child: PopupMenuButton<bool>(
+                        onSelected: (isSwapped) {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => PracticePage(
+                                listName: list.name,
+                                items: List.of(items),
+                                initialIsSwapped: isSwapped,
+                              ),
+                            ),
+                          );
+                        },
+                        offset: const Offset(0, 45),
+                        itemBuilder: (context) => [
+                          const PopupMenuItem(
+                            value: false,
+                            child: Text('Key ➔ Value'),
+                          ),
+                          const PopupMenuItem(
+                            value: true,
+                            child: Text('Value ➔ Key'),
+                          ),
+                        ],
+                        child: Container(
+                          width: 32, // Chiều rộng cố định cho nút mũi tên
+                          alignment: Alignment.center,
+                          child: const Icon(
+                            Icons.keyboard_arrow_down_rounded,
+                            color: Colors.white,
+                            size: 18,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ],
           ),

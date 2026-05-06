@@ -7,11 +7,13 @@ import '../notifiers/practice_notifier.dart';
 class PracticePage extends StatefulWidget {
   final String listName;
   final List<VocabItem> items;
+  final bool initialIsSwapped;
 
   const PracticePage({
     super.key,
     required this.listName,
     required this.items,
+    this.initialIsSwapped = false,
   });
 
   @override
@@ -29,7 +31,7 @@ class _PracticePageState extends State<PracticePage>
   @override
   void initState() {
     super.initState();
-    _notifier = PracticeNotifier(widget.items);
+    _notifier = PracticeNotifier(widget.items, isSwapped: widget.initialIsSwapped);
 
     _shakeCtrl = AnimationController(
         vsync: this, duration: const Duration(milliseconds: 400));
@@ -167,7 +169,7 @@ class _PracticePageState extends State<PracticePage>
                                         color: AppColors.textSecondary,
                                         letterSpacing: 1.5)),
                                 const SizedBox(height: 20),
-                                Text(item.key,
+                                Text(_notifier.displayQuestion,
                                     textAlign: TextAlign.center,
                                     style: const TextStyle(
                                         fontSize: 36,
@@ -188,7 +190,7 @@ class _PracticePageState extends State<PracticePage>
                                               borderRadius:
                                                   BorderRadius.circular(8),
                                             ),
-                                            child: Text(item.value,
+                                            child: Text(_notifier.displayHint,
                                                 style: const TextStyle(
                                                     fontSize: 20,
                                                     color: AppColors.accentLight,
@@ -251,7 +253,7 @@ class _PracticePageState extends State<PracticePage>
                                 icon: const Icon(Icons.skip_next, size: 16),
                                 label: const Text('Skip'),
                               ),
-                              const SizedBox(width: 12),
+                              const SizedBox(width: 8),
                               OutlinedButton.icon(
                                 onPressed: _notifier.toggleHint,
                                 icon: Icon(
@@ -263,7 +265,7 @@ class _PracticePageState extends State<PracticePage>
                                 label: Text(
                                     _notifier.showHint ? 'Hide Hint' : 'Show Hint'),
                               ),
-                              const SizedBox(width: 12),
+                              const SizedBox(width: 8),
                               ElevatedButton.icon(
                                 onPressed: _answerCtrl.text.trim().isEmpty
                                     ? null
