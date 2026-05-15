@@ -13,16 +13,17 @@ class PracticeNotifier extends ChangeNotifier {
   final int _totalItems;
 
   PracticeNotifier(List<VocabItem> items, {bool isSwapped = false})
-      : _totalItems = items.length,
-        _isSwapped = isSwapped,
-        _queue = (List<VocabItem>.from(items)..shuffle())
-            .map((i) => PracticeItem(i))
-            .toList();
+    : _totalItems = items.length,
+      _isSwapped = isSwapped,
+      _queue = (List<VocabItem>.from(
+        items,
+      )..shuffle()).map((i) => PracticeItem(i)).toList();
   bool _showHint = false;
   bool _isWrong = false;
   bool _isCorrect = false;
   bool _isComplete = false;
-  bool _currentWasMistaken = false; // Theo dõi xem item hiện tại có bị sai lần nào không
+  bool _currentWasMistaken =
+      false; // Theo dõi xem item hiện tại có bị sai lần nào không
   bool _isSwapped = false; // Chế độ Key -> Value hay ngược lại
 
   // ── Getters ───────────────────────────────────────────────────────────────
@@ -50,6 +51,9 @@ class PracticeNotifier extends ChangeNotifier {
 
   void toggleHint() {
     _showHint = !_showHint;
+    if (_showHint) {
+      _currentWasMistaken = true;
+    }
     notifyListeners();
   }
 
@@ -161,7 +165,7 @@ class PracticeNotifier extends ChangeNotifier {
     if (retryCount == 1) return 4.clamp(0, qLen);
     if (retryCount == 2) return 6.clamp(0, qLen);
     // 3+ reinserts: push toward end to reduce spam frequency
-    return ((qLen * 0.75).round()).clamp(6, qLen);
+    return ((qLen * 0.75).round()).clamp(qLen < 6 ? 0 : 6, qLen);
   }
 
   void reset() {}
