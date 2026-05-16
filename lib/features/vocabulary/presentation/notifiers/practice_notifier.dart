@@ -161,11 +161,22 @@ class PracticeNotifier extends ChangeNotifier {
   /// | 3+              | ≈75% toward end |
   int _adaptiveOffset(int retryCount) {
     final qLen = _queue.length;
-    if (retryCount == 0) return 2.clamp(0, qLen);
-    if (retryCount == 1) return 4.clamp(0, qLen);
-    if (retryCount == 2) return 6.clamp(0, qLen);
-    // 3+ reinserts: push toward end to reduce spam frequency
-    return ((qLen * 0.75).round()).clamp(qLen < 6 ? 0 : 6, qLen);
+    if (qLen == 0) return 0;
+    int offset;
+    if (retryCount == 0) {
+      offset = 2;
+    } else if (retryCount == 1) {
+      offset = 4;
+    } else if (retryCount == 2) {
+      offset = 6;
+    } else {
+      offset = (qLen * 0.75).round();
+    }
+    // Ensure min <= offset <= qLen (avoid invalid clamp args)
+    final min = (retryCount >= 3 && qLen >= 6) ? 6 : 0;
+    if (offset < min) offset = min;
+    if (offset > qLen) offset = qLen;
+    return offset;
   }
 
   void reset() {}

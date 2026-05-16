@@ -1,3 +1,5 @@
+import 'dart:io';
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:window_manager/window_manager.dart';
 import '../../domain/entities/vocab_collection.dart';
@@ -438,6 +440,16 @@ class _ListCardState extends State<_ListCard> {
                     ),
                   ),
                   _IconBtn(
+                    icon: Icons.download_outlined,
+                    size: 14,
+                    tooltip: 'Export list',
+                    onTap: () => _showListExportDialog(
+                      context,
+                      widget.notifier,
+                      widget.list,
+                    ),
+                  ),
+                  _IconBtn(
                     icon: Icons.delete_outline,
                     size: 14,
                     color: AppColors.error,
@@ -547,6 +559,21 @@ class _ItemsPanel extends StatelessWidget {
                 onPressed: () => _showImportDialog(context, notifier),
                 icon: const Icon(Icons.upload_file_outlined, size: 16),
                 label: const Text('Import List'),
+              ),
+              const SizedBox(width: 8),
+              OutlinedButton.icon(
+                onPressed: items.isEmpty
+                    ? null
+                    : () => showDialog(
+                          context: context,
+                          barrierDismissible: false,
+                          builder: (_) => _ExportDialog(
+                            listName: list.name,
+                            items: items,
+                          ),
+                        ),
+                icon: const Icon(Icons.download_outlined, size: 16),
+                label: const Text('Export List'),
               ),
               const SizedBox(width: 12),
               Container(
@@ -1192,6 +1219,20 @@ class _ImportDialogState extends State<_ImportDialog> {
     if (mounted) Navigator.pop(context);
   }
 
+  Future<void> _openFile() async {
+    final result = await FilePicker.pickFiles(
+      dialogTitle: 'Open vocabulary file',
+      type: FileType.custom,
+      allowedExtensions: ['txt'],
+      lockParentWindow: true,
+    );
+    final path = result?.files.single.path;
+    if (path == null) return;
+    final content = await File(path).readAsString();
+    _textCtrl.text = content;
+    setState(() {});
+  }
+
   @override
   void dispose() {
     _textCtrl.dispose();
@@ -1279,13 +1320,37 @@ class _ImportDialogState extends State<_ImportDialog> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Text(
-                            'Paste text',
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                              color: AppColors.textSecondary,
-                            ),
+                          Row(
+                            children: [
+                              const Text(
+                                'Paste text',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                  color: AppColors.textSecondary,
+                                ),
+                              ),
+                              const Spacer(),
+                              TextButton.icon(
+                                onPressed: _openFile,
+                                icon: const Icon(
+                                  Icons.folder_open_outlined,
+                                  size: 14,
+                                ),
+                                label: const Text(
+                                  'Open file',
+                                  style: TextStyle(fontSize: 12),
+                                ),
+                                style: TextButton.styleFrom(
+                                  foregroundColor: AppColors.accentLight,
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 8,
+                                    vertical: 4,
+                                  ),
+                                  visualDensity: VisualDensity.compact,
+                                ),
+                              ),
+                            ],
                           ),
                           const SizedBox(height: 6),
                           Expanded(
@@ -1553,6 +1618,250 @@ class _RuleField extends StatelessWidget {
           onChanged: onChanged,
         ),
       ],
+    );
+  }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Show export dialog from list card (loads items first)
+// ─────────────────────────────────────────────────────────────────────────────
+
+void _showListExportDialog(
+  BuildContext context,
+  VocabAppNotifier notifier,
+  VocabList list,
+) async {
+  final items = await notifier.fetchItemsByList(list.id);
+  if (!context.mounted) return;
+  if (items.isEmpty) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('This list has no items to export.'),
+        duration: Duration(seconds: 2),
+      ),
+    );
+    return;
+  }
+  showDialog(
+    context: context,
+    barrierDismissible: false,
+    builder: (_) => _ExportDialog(listName: list.name, items: items),
+  );
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Export Dialog
+// ─────────────────────────────────────────────────────────────────────────────
+
+class _ExportDialog extends StatefulWidget {
+  final String listName;
+  final List<VocabItem> items;
+  const _ExportDialog({required this.listName, required this.items});
+
+  @override
+  State<_ExportDialog> createState() => _ExportDialogState();
+}
+
+class _ExportDialogState extends State<_ExportDialog> {
+  final _itemSepCtrl = TextEditingController(text: r'\n');
+  final _kvSepCtrl = TextEditingController(text: ' - ');
+  bool _isExporting = false;
+
+  String get _resolvedItemSep => _itemSepCtrl.text.replaceAll(r'\n', '\n');
+
+  String get _exportString {
+    final kvSep = _kvSepCtrl.text;
+    final itemSep = _resolvedItemSep;
+    return widget.items.map((i) => '${i.key}$kvSep${i.value}').join(itemSep);
+  }
+
+  Future<void> _export() async {
+    final content = _exportString;
+    if (content.isEmpty) return;
+
+    setState(() => _isExporting = true);
+    try {
+      final String? outputFile = await FilePicker.saveFile(
+        dialogTitle: 'Export Vocabulary List',
+        fileName: '${widget.listName}.txt',
+        type: FileType.custom,
+        allowedExtensions: ['txt'],
+        lockParentWindow: true,
+      );
+      if (outputFile != null) {
+        await File(outputFile).writeAsString(content);
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text('Exported to $outputFile'),
+              backgroundColor: AppColors.success,
+              duration: const Duration(seconds: 5),
+            ),
+          );
+          Navigator.pop(context);
+        }
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Export failed: $e'),
+            backgroundColor: AppColors.error,
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isExporting = false);
+    }
+  }
+
+  @override
+  void dispose() {
+    _itemSepCtrl.dispose();
+    _kvSepCtrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final preview = _exportString;
+    return Dialog(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 600, maxHeight: 520),
+        child: Padding(
+          padding: const EdgeInsets.all(28),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // ── Title ──────────────────────────────────────────────────────
+              Row(
+                children: [
+                  const Icon(
+                    Icons.download_outlined,
+                    color: AppColors.accentLight,
+                    size: 20,
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      'Export "${widget.listName}"',
+                      style: const TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.textPrimary,
+                      ),
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  Text(
+                    '${widget.items.length} items',
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  IconButton(
+                    icon: const Icon(
+                      Icons.close,
+                      size: 18,
+                      color: AppColors.textSecondary,
+                    ),
+                    onPressed: () => Navigator.pop(context),
+                    tooltip: 'Cancel',
+                  ),
+                ],
+              ),
+              const SizedBox(height: 20),
+              // ── Format rules ───────────────────────────────────────────────
+              Row(
+                children: [
+                  Expanded(
+                    child: _RuleField(
+                      label: 'Item separator',
+                      hint: r'\n  or  ,  or  ;',
+                      controller: _itemSepCtrl,
+                      onChanged: (_) => setState(() {}),
+                    ),
+                  ),
+                  const SizedBox(width: 16),
+                  Expanded(
+                    child: _RuleField(
+                      label: 'Key-Value separator',
+                      hint: r' -  or  :  or  =',
+                      controller: _kvSepCtrl,
+                      onChanged: (_) => setState(() {}),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              // ── Preview ────────────────────────────────────────────────────
+              const Text(
+                'Preview',
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.textSecondary,
+                ),
+              ),
+              const SizedBox(height: 6),
+              Expanded(
+                child: Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: AppColors.surface,
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: AppColors.border),
+                  ),
+                  child: SingleChildScrollView(
+                    child: Text(
+                      preview,
+                      style: const TextStyle(
+                        fontSize: 13,
+                        color: AppColors.textPrimary,
+                        fontFamily: 'monospace',
+                        height: 1.6,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 20),
+              // ── Footer ─────────────────────────────────────────────────────
+              Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  TextButton(
+                    onPressed:
+                        _isExporting ? null : () => Navigator.pop(context),
+                    child: const Text(
+                      'Cancel',
+                      style: TextStyle(color: AppColors.textSecondary),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  ElevatedButton.icon(
+                    onPressed: _isExporting ? null : _export,
+                    icon: _isExporting
+                        ? const SizedBox(
+                            width: 14,
+                            height: 14,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: Colors.white,
+                            ),
+                          )
+                        : const Icon(Icons.download_rounded, size: 16),
+                    label: Text(_isExporting ? 'Exporting…' : 'Export to .txt'),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

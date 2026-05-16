@@ -177,6 +177,10 @@ class VocabAppNotifier extends ChangeNotifier {
     currentItems.removeWhere((e) => e.id == id);
     notifyListeners();
   }
+
+  /// Fetches items for any list without changing selected state.
+  Future<List<VocabItem>> fetchItemsByList(String listId) =>
+      _repo.getItemsByList(listId);
 }
 
 // ── InheritedWidget scope ──────────────────────────────────────────────────
