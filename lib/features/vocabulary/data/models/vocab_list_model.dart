@@ -7,6 +7,7 @@ class VocabListModel extends VocabList {
     required super.name,
     super.description,
     super.itemCount,
+    super.isCompleted,
     required super.createdAt,
     required super.updatedAt,
   });
@@ -17,6 +18,7 @@ class VocabListModel extends VocabList {
         name: map['name'] as String,
         description: map['description'] as String?,
         itemCount: map['itemCount'] as int? ?? 0,
+        isCompleted: (map['completed'] as int? ?? 0) == 1,
         createdAt: DateTime.parse(map['created_at'] as String),
         updatedAt: DateTime.parse(map['updated_at'] as String),
       );
@@ -26,6 +28,7 @@ class VocabListModel extends VocabList {
         'collection_id': collectionId,
         'name': name,
         'description': description,
+        'completed': isCompleted ? 1 : 0,
         'created_at': createdAt.toIso8601String(),
         'updated_at': updatedAt.toIso8601String(),
       };

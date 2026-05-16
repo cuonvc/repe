@@ -113,6 +113,17 @@ class VocabRepositoryImpl implements VocabRepository {
     await db.delete('vocab_lists', where: 'id = ?', whereArgs: [id]);
   }
 
+  @override
+  Future<void> setListCompleted(String id, {required bool completed}) async {
+    final db = await _db.database;
+    await db.update(
+      'vocab_lists',
+      {'completed': completed ? 1 : 0, 'updated_at': DateTime.now().toIso8601String()},
+      where: 'id = ?',
+      whereArgs: [id],
+    );
+  }
+
   // ── Items ─────────────────────────────────────────────────────────────────
 
   @override

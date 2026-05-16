@@ -199,6 +199,28 @@ class VocabAppNotifier extends ChangeNotifier {
   /// Fetches items for any list without changing selected state.
   Future<List<VocabItem>> fetchItemsByList(String listId) =>
       _repo.getItemsByList(listId);
+
+  /// Called automatically when a practice session ends without any mistakes.
+  Future<void> autoMarkCompleted(String listId) async {
+    await _repo.setListCompleted(listId, completed: true);
+    _updateLocalCompleted(listId, completed: true);
+  }
+
+  /// Called by the user to reset a completed list back to not completed.
+  Future<void> resetListCompleted(VocabList list) async {
+    await _repo.setListCompleted(list.id, completed: false);
+    _updateLocalCompleted(list.id, completed: false);
+  }
+
+  void _updateLocalCompleted(String listId, {required bool completed}) {
+    currentLists = currentLists
+        .map((l) => l.id == listId ? l.copyWith(isCompleted: completed) : l)
+        .toList();
+    if (selectedList?.id == listId) {
+      selectedList = selectedList!.copyWith(isCompleted: completed);
+    }
+    notifyListeners();
+  }
 }
 
 // ── InheritedWidget scope ──────────────────────────────────────────────────

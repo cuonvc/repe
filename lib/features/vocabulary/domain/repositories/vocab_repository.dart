@@ -14,6 +14,7 @@ abstract class VocabRepository {
   Future<void> insertList(VocabList list);
   Future<void> updateList(VocabList list);
   Future<void> deleteList(String id);
+  Future<void> setListCompleted(String id, {required bool completed});
 
   // Items
   Future<List<VocabItem>> getItemsByList(String listId);

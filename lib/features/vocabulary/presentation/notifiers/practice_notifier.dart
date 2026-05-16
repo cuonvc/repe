@@ -22,6 +22,7 @@ class PracticeNotifier extends ChangeNotifier {
   bool _isWrong = false;
   bool _isCorrect = false;
   bool _isComplete = false;
+  bool _hadAnyError = false; // Tracks if ANY mistake/hint/skip happened
   bool _currentWasMistaken =
       false; // Theo dõi xem item hiện tại có bị sai lần nào không
   bool _isSwapped = false; // Chế độ Key -> Value hay ngược lại
@@ -33,6 +34,7 @@ class PracticeNotifier extends ChangeNotifier {
   bool get isWrong => _isWrong;
   bool get isCorrect => _isCorrect;
   bool get isComplete => _isComplete;
+  bool get wasPerfect => _isComplete && !_hadAnyError;
   int get remaining => _queue.length;
   int get totalItems => _totalItems;
   int get completedItems => _totalItems - _queue.length;
@@ -53,6 +55,7 @@ class PracticeNotifier extends ChangeNotifier {
     _showHint = !_showHint;
     if (_showHint) {
       _currentWasMistaken = true;
+      _hadAnyError = true;
     }
     notifyListeners();
   }
@@ -120,6 +123,7 @@ class PracticeNotifier extends ChangeNotifier {
       _isWrong = true;
       _showHint = false;
       _currentWasMistaken = true; // Đánh dấu đã bị sai
+      _hadAnyError = true;
 
       notifyListeners();
 
@@ -136,6 +140,7 @@ class PracticeNotifier extends ChangeNotifier {
   void skip() {
     if (_queue.isEmpty) return;
 
+    _hadAnyError = true;
     final moved = _queue.removeAt(0);
     final insertIndex = _adaptiveOffset(moved.retryDelay);
     moved.retryDelay++;

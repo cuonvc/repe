@@ -4,6 +4,7 @@ class VocabList {
   final String name;
   final String? description;
   final int itemCount;
+  final bool isCompleted;
   final DateTime createdAt;
   final DateTime updatedAt;
 
@@ -13,6 +14,7 @@ class VocabList {
     required this.name,
     this.description,
     this.itemCount = 0,
+    this.isCompleted = false,
     required this.createdAt,
     required this.updatedAt,
   });
@@ -21,6 +23,7 @@ class VocabList {
     String? name,
     String? description,
     int? itemCount,
+    bool? isCompleted,
     DateTime? updatedAt,
   }) =>
       VocabList(
@@ -29,6 +32,7 @@ class VocabList {
         name: name ?? this.name,
         description: description ?? this.description,
         itemCount: itemCount ?? this.itemCount,
+        isCompleted: isCompleted ?? this.isCompleted,
         createdAt: createdAt,
         updatedAt: updatedAt ?? this.updatedAt,
       );

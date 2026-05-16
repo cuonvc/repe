@@ -72,7 +72,12 @@ class _PracticePageState extends State<PracticePage>
     return ListenableBuilder(
       listenable: _notifier,
       builder: (context, _) {
-        if (_notifier.isComplete) return _CompletionScreen(notifier: _notifier);
+        if (_notifier.isComplete) {
+          return _CompletionScreen(
+            notifier: _notifier,
+            wasPerfect: _notifier.wasPerfect,
+          );
+        }
 
         final item = _notifier.currentItem;
         if (item == null) return const SizedBox.shrink();
@@ -299,7 +304,8 @@ class _PracticePageState extends State<PracticePage>
 
 class _CompletionScreen extends StatelessWidget {
   final PracticeNotifier notifier;
-  const _CompletionScreen({required this.notifier});
+  final bool wasPerfect;
+  const _CompletionScreen({required this.notifier, required this.wasPerfect});
 
   @override
   Widget build(BuildContext context) {
@@ -311,27 +317,38 @@ class _CompletionScreen extends StatelessWidget {
             width: 100,
             height: 100,
             decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                  colors: [AppColors.success, Color(0xFF16A34A)]),
+              gradient: LinearGradient(
+                colors: wasPerfect
+                    ? [const Color(0xFFFFB800), const Color(0xFFFF8C00)]
+                    : [AppColors.success, const Color(0xFF16A34A)],
+              ),
               borderRadius: BorderRadius.circular(28),
             ),
-            child: const Icon(Icons.emoji_events_rounded,
-                color: Colors.white, size: 52),
+            child: Icon(
+              wasPerfect ? Icons.star_rounded : Icons.emoji_events_rounded,
+              color: Colors.white,
+              size: 52,
+            ),
           ),
           const SizedBox(height: 28),
-          const Text('Session Complete! 🎉',
-              style: TextStyle(
-                  fontSize: 30,
-                  fontWeight: FontWeight.w800,
-                  color: AppColors.textPrimary)),
+          Text(
+            wasPerfect ? 'Perfect Run! 🏆' : 'Session Complete! 🎉',
+            style: const TextStyle(
+                fontSize: 30,
+                fontWeight: FontWeight.w800,
+                color: AppColors.textPrimary),
+          ),
           const SizedBox(height: 12),
           Text(
-              'You practiced ${notifier.totalItems} vocabulary items.',
-              style: const TextStyle(
-                  fontSize: 16, color: AppColors.textSecondary)),
+            wasPerfect
+                ? 'Flawless! This list has been marked as completed.'
+                : 'You practiced ${notifier.totalItems} vocabulary items.',
+            style: const TextStyle(
+                fontSize: 16, color: AppColors.textSecondary),
+          ),
           const SizedBox(height: 40),
           ElevatedButton.icon(
-            onPressed: () => Navigator.pop(context),
+            onPressed: () => Navigator.pop(context, wasPerfect ? true : null),
             icon: const Icon(Icons.arrow_back_rounded, size: 18),
             label: const Text('Back to List'),
           ),

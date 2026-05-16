@@ -430,6 +430,18 @@ class _ListCardState extends State<_ListCard> {
                       ),
                     ),
                   ),
+                  if (widget.list.isCompleted)
+                    const Tooltip(
+                      message: 'Completed',
+                      child: Padding(
+                        padding: EdgeInsets.only(right: 4),
+                        child: Icon(
+                          Icons.verified_rounded,
+                          size: 14,
+                          color: AppColors.success,
+                        ),
+                      ),
+                    ),
                   _IconBtn(
                     icon: Icons.edit_outlined,
                     size: 14,
@@ -449,6 +461,14 @@ class _ListCardState extends State<_ListCard> {
                       widget.list,
                     ),
                   ),
+                  if (widget.list.isCompleted)
+                    _IconBtn(
+                      icon: Icons.undo_rounded,
+                      size: 14,
+                      tooltip: 'Mark as not completed',
+                      color: AppColors.textSecondary,
+                      onTap: () => widget.notifier.resetListCompleted(widget.list),
+                    ),
                   _IconBtn(
                     icon: Icons.delete_outline,
                     size: 14,
@@ -598,16 +618,21 @@ class _ItemsPanel extends StatelessWidget {
                       child: InkWell(
                         onTap: items.isEmpty
                             ? null
-                            : () => Navigator.push(
-                                context,
-                                MaterialPageRoute(
-                                  builder: (_) => PracticePage(
-                                    listName: list.name,
-                                    items: List.of(items),
-                                    initialIsSwapped: false,
+                            : () async {
+                                final wasPerfect = await Navigator.push<bool>(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (_) => PracticePage(
+                                      listName: list.name,
+                                      items: List.of(items),
+                                      initialIsSwapped: false,
+                                    ),
                                   ),
-                                ),
-                              ),
+                                );
+                                if (wasPerfect == true && context.mounted) {
+                                  notifier.autoMarkCompleted(list.id);
+                                }
+                              },
                         child: const Padding(
                           padding: EdgeInsets.symmetric(horizontal: 16),
                           child: Center(
@@ -645,8 +670,8 @@ class _ItemsPanel extends StatelessWidget {
                         context,
                       ).copyWith(hoverColor: Colors.white.withOpacity(0.1)),
                       child: PopupMenuButton<bool>(
-                        onSelected: (isSwapped) {
-                          Navigator.push(
+                        onSelected: (isSwapped) async {
+                          final wasPerfect = await Navigator.push<bool>(
                             context,
                             MaterialPageRoute(
                               builder: (_) => PracticePage(
@@ -656,6 +681,9 @@ class _ItemsPanel extends StatelessWidget {
                               ),
                             ),
                           );
+                          if (wasPerfect == true && context.mounted) {
+                            notifier.autoMarkCompleted(list.id);
+                          }
                         },
                         offset: const Offset(0, 45),
                         itemBuilder: (context) => [
