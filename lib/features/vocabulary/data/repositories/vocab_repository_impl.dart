@@ -64,12 +64,12 @@ class VocabRepositoryImpl implements VocabRepository {
   @override
   Future<List<VocabList>> getListsByCollection(String collectionId) async {
     final db = await _db.database;
-    final rows = await db.query(
-      'vocab_lists',
-      where: 'collection_id = ?',
-      whereArgs: [collectionId],
-      orderBy: 'name ASC',
-    );
+    final rows = await db.rawQuery('''
+      SELECT *, (SELECT COUNT(*) FROM vocab_items WHERE list_id = vocab_lists.id) as itemCount
+      FROM vocab_lists
+      WHERE collection_id = ?
+      ORDER BY name ASC
+    ''', [collectionId]);
     return rows.map<VocabList>(VocabListModel.fromMap).toList();
   }
 

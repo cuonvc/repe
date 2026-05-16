@@ -478,14 +478,14 @@ class _ListCardState extends State<_ListCard> {
               Row(
                 children: [
                   const Icon(
-                    Icons.translate,
+                    Icons.list_alt_rounded,
                     size: 14,
                     color: AppColors.textSecondary,
                   ),
                   const SizedBox(width: 4),
-                  const Text(
-                    'Tap to manage items',
-                    style: TextStyle(
+                  Text(
+                    '${widget.list.itemCount} items',
+                    style: const TextStyle(
                       fontSize: 12,
                       color: AppColors.textSecondary,
                     ),

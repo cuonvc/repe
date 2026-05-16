@@ -160,6 +160,14 @@ class VocabAppNotifier extends ChangeNotifier {
     );
     await _repo.insertItem(item);
     currentItems.add(item);
+
+    // Sync itemCount
+    selectedList =
+        selectedList!.copyWith(itemCount: selectedList!.itemCount + 1);
+    currentLists = currentLists
+        .map((l) => l.id == selectedList!.id ? selectedList! : l)
+        .toList();
+
     notifyListeners();
   }
 
@@ -175,6 +183,16 @@ class VocabAppNotifier extends ChangeNotifier {
   Future<void> deleteItem(String id) async {
     await _repo.deleteItem(id);
     currentItems.removeWhere((e) => e.id == id);
+
+    // Sync itemCount
+    if (selectedList != null) {
+      selectedList =
+          selectedList!.copyWith(itemCount: selectedList!.itemCount - 1);
+      currentLists = currentLists
+          .map((l) => l.id == selectedList!.id ? selectedList! : l)
+          .toList();
+    }
+
     notifyListeners();
   }
 
