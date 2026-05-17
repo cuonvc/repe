@@ -7,13 +7,13 @@ import '../notifiers/practice_notifier.dart';
 class PracticePage extends StatefulWidget {
   final String listName;
   final List<VocabItem> items;
-  final bool initialIsSwapped;
+  final PracticeMode initialPracticeMode;
 
   const PracticePage({
     super.key,
     required this.listName,
     required this.items,
-    this.initialIsSwapped = false,
+    this.initialPracticeMode = PracticeMode.normal,
   });
 
   @override
@@ -31,12 +31,19 @@ class _PracticePageState extends State<PracticePage>
   @override
   void initState() {
     super.initState();
-    _notifier = PracticeNotifier(widget.items, isSwapped: widget.initialIsSwapped);
+    _notifier = PracticeNotifier(
+      widget.items,
+      mode: widget.initialPracticeMode,
+    );
 
     _shakeCtrl = AnimationController(
-        vsync: this, duration: const Duration(milliseconds: 400));
-    _shakeAnim = Tween<double>(begin: 0, end: 1).animate(
-        CurvedAnimation(parent: _shakeCtrl, curve: Curves.elasticIn));
+      vsync: this,
+      duration: const Duration(milliseconds: 400),
+    );
+    _shakeAnim = Tween<double>(
+      begin: 0,
+      end: 1,
+    ).animate(CurvedAnimation(parent: _shakeCtrl, curve: Curves.elasticIn));
 
     _notifier.addListener(_onNotifierChange);
   }
@@ -44,7 +51,7 @@ class _PracticePageState extends State<PracticePage>
   void _onNotifierChange() {
     if (_notifier.isWrong) {
       _shakeCtrl.forward(from: 0);
-    } else if (_notifier.isCorrect) {
+    } else if (_notifier.isCorrect && !_notifier.isAiMode) {
       _answerCtrl.clear();
     }
   }
@@ -59,12 +66,25 @@ class _PracticePageState extends State<PracticePage>
     super.dispose();
   }
 
-  void _submit() {
+  Future<void> _submit() async {
     final text = _answerCtrl.text;
     if (text.trim().isEmpty) return;
-    _notifier.submit(text);
-    WidgetsBinding.instance
-        .addPostFrameCallback((_) => _focusNode.requestFocus());
+    if (_notifier.isCheckingAi) return;
+
+    await _notifier.submit(text);
+    if (mounted) {
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => _focusNode.requestFocus(),
+      );
+    }
+  }
+
+  void _next() {
+    _answerCtrl.clear();
+    _notifier.next();
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => _focusNode.requestFocus(),
+    );
   }
 
   @override
@@ -94,15 +114,21 @@ class _PracticePageState extends State<PracticePage>
             title: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(widget.listName,
-                    style: const TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w600,
-                        color: AppColors.textPrimary)),
                 Text(
-                    '${_notifier.completedItems} / ${_notifier.totalItems} completed',
-                    style: const TextStyle(
-                        fontSize: 12, color: AppColors.textSecondary)),
+                  widget.listName,
+                  style: const TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.textPrimary,
+                  ),
+                ),
+                Text(
+                  '${_notifier.completedItems} / ${_notifier.totalItems} completed',
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: AppColors.textSecondary,
+                  ),
+                ),
               ],
             ),
           ),
@@ -128,23 +154,26 @@ class _PracticePageState extends State<PracticePage>
                           Text(
                             '${_notifier.remaining} remaining',
                             style: const TextStyle(
-                                fontSize: 12,
-                                color: AppColors.textSecondary),
+                              fontSize: 12,
+                              color: AppColors.textSecondary,
+                            ),
                           ),
                           const SizedBox(height: 32),
                           // ── Flashcard ────────────────────────────────────
                           AnimatedBuilder(
                             animation: _shakeAnim,
                             builder: (_, child) {
-                              final dx =
-                                  _shakeCtrl.isAnimating
-                                      ? 8 * (_shakeAnim.value % 2 < 1
-                                          ? _shakeAnim.value % 1
-                                          : 1 - _shakeAnim.value % 1) -
-                                          4
-                                      : 0.0;
+                              final dx = _shakeCtrl.isAnimating
+                                  ? 8 *
+                                            (_shakeAnim.value % 2 < 1
+                                                ? _shakeAnim.value % 1
+                                                : 1 - _shakeAnim.value % 1) -
+                                        4
+                                  : 0.0;
                               return Transform.translate(
-                                  offset: Offset(dx * 4, 0), child: child);
+                                offset: Offset(dx * 4, 0),
+                                child: child,
+                              );
                             },
                             child: AnimatedContainer(
                               duration: const Duration(milliseconds: 200),
@@ -154,98 +183,162 @@ class _PracticePageState extends State<PracticePage>
                                 color: _notifier.isWrong
                                     ? AppColors.error.withOpacity(0.12)
                                     : _notifier.isCorrect
-                                        ? AppColors.success.withOpacity(0.12)
-                                        : AppColors.surface,
+                                    ? AppColors.success.withOpacity(0.12)
+                                    : AppColors.surface,
                                 borderRadius: BorderRadius.circular(20),
                                 border: Border.all(
                                   color: _notifier.isWrong
                                       ? AppColors.error.withOpacity(0.5)
                                       : _notifier.isCorrect
-                                          ? AppColors.success.withOpacity(0.5)
-                                          : AppColors.border,
+                                      ? AppColors.success.withOpacity(0.5)
+                                      : AppColors.border,
                                   width: 1.5,
                                 ),
                               ),
-                              child: Column(children: [
-                                const Text('TYPE THE TRANSLATION',
-                                    style: TextStyle(
-                                        fontSize: 10,
-                                        fontWeight: FontWeight.w700,
-                                        color: AppColors.textSecondary,
-                                        letterSpacing: 1.5)),
-                                const SizedBox(height: 20),
-                                Text(_notifier.displayQuestion,
+                              child: Column(
+                                children: [
+                                  Text(
+                                    _notifier.isAiMode
+                                        ? 'WRITE A SENTENCE USING THE WORD'
+                                        : 'TYPE THE TRANSLATION',
+                                    style: const TextStyle(
+                                      fontSize: 10,
+                                      fontWeight: FontWeight.w700,
+                                      color: AppColors.textSecondary,
+                                      letterSpacing: 1.5,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 20),
+                                  Text(
+                                    _notifier.displayQuestion,
                                     textAlign: TextAlign.center,
                                     style: const TextStyle(
-                                        fontSize: 36,
-                                        fontWeight: FontWeight.w700,
-                                        color: AppColors.textPrimary,
-                                        height: 1.2)),
-                                // ── Hint area ───────────────────────────────
-                                AnimatedSize(
-                                  duration: const Duration(milliseconds: 200),
-                                  child: _notifier.showHint
-                                      ? Padding(
-                                          padding: const EdgeInsets.only(top: 16),
-                                          child: Container(
-                                            padding: const EdgeInsets.symmetric(
-                                                horizontal: 16, vertical: 10),
-                                            decoration: BoxDecoration(
-                                              color: AppColors.accentDim,
-                                              borderRadius:
-                                                  BorderRadius.circular(8),
+                                      fontSize: 36,
+                                      fontWeight: FontWeight.w700,
+                                      color: AppColors.textPrimary,
+                                      height: 1.2,
+                                    ),
+                                  ),
+                                  // ── Hint area ───────────────────────────────
+                                  AnimatedSize(
+                                    duration: const Duration(milliseconds: 200),
+                                    child: _notifier.showHint
+                                        ? Padding(
+                                            padding: const EdgeInsets.only(
+                                              top: 16,
                                             ),
-                                            child: Text(_notifier.displayHint,
+                                            child: Container(
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                    horizontal: 16,
+                                                    vertical: 10,
+                                                  ),
+                                              decoration: BoxDecoration(
+                                                color: AppColors.accentDim,
+                                                borderRadius:
+                                                    BorderRadius.circular(8),
+                                              ),
+                                              child: Text(
+                                                _notifier.displayHint,
                                                 style: const TextStyle(
-                                                    fontSize: 20,
-                                                    color: AppColors.accentLight,
-                                                    fontWeight:
-                                                        FontWeight.w500)),
+                                                  fontSize: 20,
+                                                  color: AppColors.accentLight,
+                                                  fontWeight: FontWeight.w500,
+                                                ),
+                                              ),
+                                            ),
+                                          )
+                                        : const SizedBox.shrink(),
+                                  ),
+                                  // ── Feedback label ───────────────────────────
+                                  if (_notifier.isWrong)
+                                    const Padding(
+                                      padding: EdgeInsets.only(top: 12),
+                                      child: Text(
+                                        '❌ Wrong — try again!',
+                                        style: TextStyle(
+                                          color: AppColors.error,
+                                          fontWeight: FontWeight.w500,
+                                        ),
+                                      ),
+                                    ),
+                                  if (_notifier.isCorrect)
+                                    const Padding(
+                                      padding: EdgeInsets.only(top: 12),
+                                      child: Text(
+                                        '✅ Correct!',
+                                        style: TextStyle(
+                                          color: AppColors.success,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                    ),
+                                  // ── AI Feedback ────────────────────────────
+                                  if (_notifier.aiFeedback != null)
+                                    Padding(
+                                      padding: const EdgeInsets.only(top: 12),
+                                      child: Container(
+                                        padding: const EdgeInsets.all(12),
+                                        decoration: BoxDecoration(
+                                          color: AppColors.surfaceElevated,
+                                          borderRadius: BorderRadius.circular(
+                                            8,
                                           ),
-                                        )
-                                      : const SizedBox.shrink(),
-                                ),
-                                // ── Feedback label ───────────────────────────
-                                if (_notifier.isWrong)
-                                  const Padding(
-                                    padding: EdgeInsets.only(top: 12),
-                                    child: Text('❌ Wrong — try again!',
-                                        style: TextStyle(
-                                            color: AppColors.error,
-                                            fontWeight: FontWeight.w500)),
-                                  ),
-                                if (_notifier.isCorrect)
-                                  const Padding(
-                                    padding: EdgeInsets.only(top: 12),
-                                    child: Text('✅ Correct!',
-                                        style: TextStyle(
-                                            color: AppColors.success,
-                                            fontWeight: FontWeight.w600)),
-                                  ),
-                              ]),
+                                        ),
+                                        child: Text(
+                                          _notifier.aiFeedback!,
+                                          style: const TextStyle(
+                                            fontSize: 14,
+                                            color: AppColors.textPrimary,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                ],
+                              ),
                             ),
                           ),
                           const SizedBox(height: 28),
                           // ── Input ─────────────────────────────────────────
-                          KeyboardListener(
-                            focusNode: FocusNode(),
-                            onKeyEvent: (e) {
-                              if (e is KeyDownEvent &&
-                                  e.logicalKey ==
-                                      LogicalKeyboardKey.escape) {
-                                _notifier.skip();
+                          Focus(
+                            onKeyEvent: (node, event) {
+                              if (event is KeyDownEvent) {
+                                if (event.logicalKey ==
+                                    LogicalKeyboardKey.escape) {
+                                  _notifier.skip();
+                                  return KeyEventResult.handled;
+                                }
+                                if (event.logicalKey ==
+                                    LogicalKeyboardKey.enter) {
+                                  final isShiftPressed =
+                                      HardwareKeyboard.instance.isShiftPressed;
+                                  if (!isShiftPressed) {
+                                    if (_notifier.isCorrect) {
+                                      _next();
+                                    } else {
+                                      _submit();
+                                    }
+                                    return KeyEventResult.handled;
+                                  }
+                                }
                               }
+                              return KeyEventResult.ignored;
                             },
                             child: TextField(
                               controller: _answerCtrl,
                               focusNode: _focusNode,
                               autofocus: true,
+                              maxLines: _notifier.isAiMode ? 4 : 1,
+                              minLines: _notifier.isAiMode ? 2 : 1,
                               style: const TextStyle(
-                                  fontSize: 16, color: AppColors.textPrimary),
-                              decoration: const InputDecoration(
-                                hintText: 'Type the translation here…',
+                                fontSize: 16,
+                                color: AppColors.textPrimary,
                               ),
-                              onSubmitted: (_) => _submit(),
+                              decoration: InputDecoration(
+                                hintText: _notifier.isAiMode
+                                    ? 'Type your sentence here…'
+                                    : 'Type the translation here…',
+                              ),
                             ),
                           ),
                           const SizedBox(height: 16),
@@ -268,22 +361,56 @@ class _PracticePageState extends State<PracticePage>
                                   size: 16,
                                 ),
                                 label: Text(
-                                    _notifier.showHint ? 'Hide Hint' : 'Show Hint'),
+                                  _notifier.showHint
+                                      ? 'Hide Hint'
+                                      : 'Show Hint',
+                                ),
                               ),
                               const SizedBox(width: 8),
-                              ElevatedButton.icon(
-                                onPressed: _answerCtrl.text.trim().isEmpty
-                                    ? null
-                                    : _submit,
-                                icon: const Icon(Icons.check_rounded, size: 16),
-                                label: const Text('Submit'),
-                              ),
+                              (_notifier.isCorrect && _notifier.isAiMode)
+                                  ? ElevatedButton.icon(
+                                      onPressed: _next,
+                                      icon: const Icon(
+                                        Icons.arrow_forward_rounded,
+                                        size: 16,
+                                      ),
+                                      label: const Text('Next (Enter)'),
+                                    )
+                                  : ElevatedButton.icon(
+                                      onPressed:
+                                          _answerCtrl.text.trim().isEmpty ||
+                                              _notifier.isCheckingAi
+                                          ? null
+                                          : _submit,
+                                      icon: _notifier.isCheckingAi
+                                          ? const SizedBox(
+                                              width: 16,
+                                              height: 16,
+                                              child: CircularProgressIndicator(
+                                                strokeWidth: 2,
+                                                color: Colors.white,
+                                              ),
+                                            )
+                                          : const Icon(
+                                              Icons.check_rounded,
+                                              size: 16,
+                                            ),
+                                      label: Text(
+                                        _notifier.isCheckingAi
+                                            ? 'Checking...'
+                                            : 'Submit',
+                                      ),
+                                    ),
                             ],
                           ),
                           const SizedBox(height: 8),
-                          const Text('Press Enter to submit · Esc to skip',
-                              style: TextStyle(
-                                  fontSize: 11, color: AppColors.textSecondary)),
+                          const Text(
+                            'Press Enter to submit · Esc to skip',
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: AppColors.textSecondary,
+                            ),
+                          ),
                         ],
                       ),
                     ),
@@ -312,47 +439,53 @@ class _CompletionScreen extends StatelessWidget {
     return Scaffold(
       backgroundColor: AppColors.bgPrimary,
       body: Center(
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          Container(
-            width: 100,
-            height: 100,
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                colors: wasPerfect
-                    ? [const Color(0xFFFFB800), const Color(0xFFFF8C00)]
-                    : [AppColors.success, const Color(0xFF16A34A)],
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 100,
+              height: 100,
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  colors: wasPerfect
+                      ? [const Color(0xFFFFB800), const Color(0xFFFF8C00)]
+                      : [AppColors.success, const Color(0xFF16A34A)],
+                ),
+                borderRadius: BorderRadius.circular(28),
               ),
-              borderRadius: BorderRadius.circular(28),
+              child: Icon(
+                wasPerfect ? Icons.star_rounded : Icons.emoji_events_rounded,
+                color: Colors.white,
+                size: 52,
+              ),
             ),
-            child: Icon(
-              wasPerfect ? Icons.star_rounded : Icons.emoji_events_rounded,
-              color: Colors.white,
-              size: 52,
-            ),
-          ),
-          const SizedBox(height: 28),
-          Text(
-            wasPerfect ? 'Perfect Run! 🏆' : 'Session Complete! 🎉',
-            style: const TextStyle(
+            const SizedBox(height: 28),
+            Text(
+              wasPerfect ? 'Perfect Run! 🏆' : 'Session Complete! 🎉',
+              style: const TextStyle(
                 fontSize: 30,
                 fontWeight: FontWeight.w800,
-                color: AppColors.textPrimary),
-          ),
-          const SizedBox(height: 12),
-          Text(
-            wasPerfect
-                ? 'Flawless! This list has been marked as completed.'
-                : 'You practiced ${notifier.totalItems} vocabulary items.',
-            style: const TextStyle(
-                fontSize: 16, color: AppColors.textSecondary),
-          ),
-          const SizedBox(height: 40),
-          ElevatedButton.icon(
-            onPressed: () => Navigator.pop(context, wasPerfect ? true : null),
-            icon: const Icon(Icons.arrow_back_rounded, size: 18),
-            label: const Text('Back to List'),
-          ),
-        ]),
+                color: AppColors.textPrimary,
+              ),
+            ),
+            const SizedBox(height: 12),
+            Text(
+              wasPerfect
+                  ? 'Flawless! This list has been marked as completed.'
+                  : 'You practiced ${notifier.totalItems} vocabulary items.',
+              style: const TextStyle(
+                fontSize: 16,
+                color: AppColors.textSecondary,
+              ),
+            ),
+            const SizedBox(height: 40),
+            ElevatedButton.icon(
+              onPressed: () => Navigator.pop(context, wasPerfect ? true : null),
+              icon: const Icon(Icons.arrow_back_rounded, size: 18),
+              label: const Text('Back to List'),
+            ),
+          ],
+        ),
       ),
     );
   }

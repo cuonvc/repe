@@ -8,6 +8,8 @@ import '../../domain/entities/vocab_list.dart';
 import '../app_theme.dart';
 import '../notifiers/vocab_app_notifier.dart';
 import 'practice_page.dart';
+import '../notifiers/practice_notifier.dart';
+import 'package:repe/core/gemini/gemini_rest_service.dart';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Main Shell
@@ -467,7 +469,8 @@ class _ListCardState extends State<_ListCard> {
                       size: 14,
                       tooltip: 'Mark as not completed',
                       color: AppColors.textSecondary,
-                      onTap: () => widget.notifier.resetListCompleted(widget.list),
+                      onTap: () =>
+                          widget.notifier.resetListCompleted(widget.list),
                     ),
                   _IconBtn(
                     icon: Icons.delete_outline,
@@ -585,13 +588,11 @@ class _ItemsPanel extends StatelessWidget {
                 onPressed: items.isEmpty
                     ? null
                     : () => showDialog(
-                          context: context,
-                          barrierDismissible: false,
-                          builder: (_) => _ExportDialog(
-                            listName: list.name,
-                            items: items,
-                          ),
-                        ),
+                        context: context,
+                        barrierDismissible: false,
+                        builder: (_) =>
+                            _ExportDialog(listName: list.name, items: items),
+                      ),
                 icon: const Icon(Icons.download_outlined, size: 16),
                 label: const Text('Export List'),
               ),
@@ -625,7 +626,7 @@ class _ItemsPanel extends StatelessWidget {
                                     builder: (_) => PracticePage(
                                       listName: list.name,
                                       items: List.of(items),
-                                      initialIsSwapped: false,
+                                      initialPracticeMode: PracticeMode.normal,
                                     ),
                                   ),
                                 );
@@ -669,15 +670,39 @@ class _ItemsPanel extends StatelessWidget {
                       data: Theme.of(
                         context,
                       ).copyWith(hoverColor: Colors.white.withOpacity(0.1)),
-                      child: PopupMenuButton<bool>(
-                        onSelected: (isSwapped) async {
+                      child: PopupMenuButton<String>(
+                        onSelected: (action) async {
+                          if (action == 'delete_key') {
+                            await GeminiRestService().deleteApiKey();
+                            if (!context.mounted) return;
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(content: Text('API Key deleted')),
+                            );
+                            return;
+                          }
+
+                          PracticeMode mode = PracticeMode.normal;
+                          if (action == 'swapped') mode = PracticeMode.swapped;
+                          if (action == 'ai') mode = PracticeMode.ai;
+
+                          if (mode == PracticeMode.ai) {
+                            final geminiService = GeminiRestService();
+                            final hasKey = await geminiService.hasApiKey();
+                            if (!hasKey) {
+                              if (!context.mounted) return;
+                              final key = await _showApiKeyDialog(context);
+                              if (key == null || key.isEmpty) return;
+                              await geminiService.saveApiKey(key);
+                            }
+                          }
+                          if (!context.mounted) return;
                           final wasPerfect = await Navigator.push<bool>(
                             context,
                             MaterialPageRoute(
                               builder: (_) => PracticePage(
                                 listName: list.name,
                                 items: List.of(items),
-                                initialIsSwapped: isSwapped,
+                                initialPracticeMode: mode,
                               ),
                             ),
                           );
@@ -688,12 +713,23 @@ class _ItemsPanel extends StatelessWidget {
                         offset: const Offset(0, 45),
                         itemBuilder: (context) => [
                           const PopupMenuItem(
-                            value: false,
+                            value: 'normal',
                             child: Text('Key ➔ Value'),
                           ),
                           const PopupMenuItem(
-                            value: true,
+                            value: 'swapped',
                             child: Text('Value ➔ Key'),
+                          ),
+                          const PopupMenuItem(
+                            value: 'ai',
+                            child: Text('Practice with AI'),
+                          ),
+                          const PopupMenuItem(
+                            value: 'delete_key',
+                            child: Text(
+                              'Delete API Key',
+                              style: TextStyle(color: AppColors.error),
+                            ),
                           ),
                         ],
                         child: Container(
@@ -1862,8 +1898,9 @@ class _ExportDialogState extends State<_ExportDialog> {
                 mainAxisAlignment: MainAxisAlignment.end,
                 children: [
                   TextButton(
-                    onPressed:
-                        _isExporting ? null : () => Navigator.pop(context),
+                    onPressed: _isExporting
+                        ? null
+                        : () => Navigator.pop(context),
                     child: const Text(
                       'Cancel',
                       style: TextStyle(color: AppColors.textSecondary),
@@ -1892,4 +1929,43 @@ class _ExportDialogState extends State<_ExportDialog> {
       ),
     );
   }
+}
+
+Future<String?> _showApiKeyDialog(BuildContext context) {
+  final ctrl = TextEditingController();
+  return showDialog<String>(
+    context: context,
+    builder: (context) => AlertDialog(
+      backgroundColor: AppColors.surfaceElevated,
+      title: const Text(
+        'Gemini API Key',
+        style: TextStyle(
+          color: AppColors.textPrimary,
+          fontSize: 18,
+          fontWeight: FontWeight.bold,
+        ),
+      ),
+      content: TextField(
+        controller: ctrl,
+        style: const TextStyle(color: AppColors.textPrimary),
+        decoration: const InputDecoration(
+          hintText: 'Enter your Google Gemini API Key',
+          hintStyle: TextStyle(color: AppColors.textSecondary),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text(
+            'Cancel',
+            style: TextStyle(color: AppColors.textSecondary),
+          ),
+        ),
+        ElevatedButton(
+          onPressed: () => Navigator.pop(context, ctrl.text.trim()),
+          child: const Text('Save'),
+        ),
+      ],
+    ),
+  );
 }

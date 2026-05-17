@@ -1,5 +1,8 @@
 import 'package:flutter/foundation.dart';
 import '../../domain/entities/vocab_item.dart';
+import 'package:repe/core/gemini/gemini_rest_service.dart';
+
+enum PracticeMode { normal, swapped, ai }
 
 class PracticeItem {
   final VocabItem item;
@@ -12,9 +15,9 @@ class PracticeNotifier extends ChangeNotifier {
   final List<PracticeItem> _queue;
   final int _totalItems;
 
-  PracticeNotifier(List<VocabItem> items, {bool isSwapped = false})
+  PracticeNotifier(List<VocabItem> items, {PracticeMode mode = PracticeMode.normal})
     : _totalItems = items.length,
-      _isSwapped = isSwapped,
+      _practiceMode = mode,
       _queue = (List<VocabItem>.from(
         items,
       )..shuffle()).map((i) => PracticeItem(i)).toList();
@@ -25,7 +28,10 @@ class PracticeNotifier extends ChangeNotifier {
   bool _hadAnyError = false; // Tracks if ANY mistake/hint/skip happened
   bool _currentWasMistaken =
       false; // Theo dõi xem item hiện tại có bị sai lần nào không
-  bool _isSwapped = false; // Chế độ Key -> Value hay ngược lại
+  PracticeMode _practiceMode = PracticeMode.normal;
+  bool _isCheckingAi = false;
+  String? _aiFeedback;
+  final _geminiService = GeminiRestService();
 
   // ── Getters ───────────────────────────────────────────────────────────────
 
@@ -39,15 +45,18 @@ class PracticeNotifier extends ChangeNotifier {
   int get totalItems => _totalItems;
   int get completedItems => _totalItems - _queue.length;
   double get progress => _totalItems == 0 ? 1.0 : completedItems / _totalItems;
-  bool get isSwapped => _isSwapped;
+  bool get isSwapped => _practiceMode == PracticeMode.swapped;
+  bool get isAiMode => _practiceMode == PracticeMode.ai;
+  bool get isCheckingAi => _isCheckingAi;
+  String? get aiFeedback => _aiFeedback;
 
-  /// Nội dung hiển thị làm câu hỏi (tùy theo chế độ swap)
+  /// Nội dung hiển thị làm câu hỏi (tùy theo chế độ)
   String get displayQuestion =>
-      _isSwapped ? (currentItem?.value ?? "") : (currentItem?.key ?? "");
+      isSwapped ? (currentItem?.value ?? "") : (currentItem?.key ?? "");
 
-  /// Nội dung gợi ý (tùy theo chế độ swap)
+  /// Nội dung gợi ý (tùy theo chế độ)
   String get displayHint =>
-      _isSwapped ? (currentItem?.key ?? "") : (currentItem?.value ?? "");
+      isSwapped ? (currentItem?.key ?? "") : (currentItem?.value ?? "");
 
   // ── Actions ───────────────────────────────────────────────────────────────
 
@@ -61,7 +70,11 @@ class PracticeNotifier extends ChangeNotifier {
   }
 
   void toggleSwap() {
-    _isSwapped = !_isSwapped;
+    if (_practiceMode == PracticeMode.normal) {
+      _practiceMode = PracticeMode.swapped;
+    } else if (_practiceMode == PracticeMode.swapped) {
+      _practiceMode = PracticeMode.normal;
+    }
     notifyListeners();
   }
 
@@ -74,26 +87,57 @@ class PracticeNotifier extends ChangeNotifier {
   ///   - 1 prior reinsert  → 4 positions later
   ///   - 2 prior reinserts → 6 positions later
   ///   - 3+ prior reinserts → pushed ¾ toward the end (reduced frequency)
-  bool submit(String answer) {
+  Future<bool> submit(String answer) async {
     final current = _queue.isNotEmpty ? _queue.first : null;
     if (current == null) return false;
 
-    final targetValue = _isSwapped ? current.item.key : current.item.value;
+    bool correct = false;
 
-    final valueWords = targetValue
-        .split(',')
-        .map((w) => w.trim().toLowerCase())
-        .where((w) => w.isNotEmpty)
-        .toSet();
-    final answerWords = answer
-        .split(',')
-        .map((w) => w.trim().toLowerCase())
-        .where((w) => w.isNotEmpty)
-        .toList();
+    if (isAiMode) {
+      _isCheckingAi = true;
+      _aiFeedback = null;
+      notifyListeners();
 
-    final correct =
-        answerWords.isNotEmpty &&
-        answerWords.every((w) => valueWords.contains(w));
+      final targetVocab = current.item.key;
+      final result = await _geminiService.verifySentence(targetVocab, answer);
+      _isCheckingAi = false;
+      if (result != null) {
+        correct = result['is_acceptable'] == true;
+        
+        List<String> feedbacks = [];
+        if (result['grammar_error'] != null && result['grammar_error'].toString().isNotEmpty) {
+          feedbacks.add("Grammar: ${result['grammar_error']}");
+        }
+        if (result['context_error'] != null && result['context_error'].toString().isNotEmpty) {
+          feedbacks.add("Context: ${result['context_error']}");
+        }
+        if (result['suggested_sentence'] != null && result['suggested_sentence'].toString().isNotEmpty) {
+          feedbacks.add("Suggested: ${result['suggested_sentence']}");
+        }
+        _aiFeedback = feedbacks.isEmpty ? null : feedbacks.join("\n");
+      } else {
+        correct = false;
+        _aiFeedback = "API Error: Could not check the sentence.";
+      }
+      notifyListeners();
+    } else {
+      final targetValue = isSwapped ? current.item.key : current.item.value;
+
+      final valueWords = targetValue
+          .split(',')
+          .map((w) => w.trim().toLowerCase())
+          .where((w) => w.isNotEmpty)
+          .toSet();
+      final answerWords = answer
+          .split(',')
+          .map((w) => w.trim().toLowerCase())
+          .where((w) => w.isNotEmpty)
+          .toList();
+
+      correct =
+          answerWords.isNotEmpty &&
+          answerWords.every((w) => valueWords.contains(w));
+    }
 
     if (correct) {
       _isCorrect = true;
@@ -101,24 +145,11 @@ class PracticeNotifier extends ChangeNotifier {
       _showHint = false;
       notifyListeners();
 
-      Future.delayed(const Duration(milliseconds: 600), () {
-        if (_queue.isEmpty) return;
-
-        final completed = _queue.removeAt(0);
-
-        if (_currentWasMistaken) {
-          // Nếu đã từng sai trong lần encounter này, đẩy về sau
-          final insertIndex = _adaptiveOffset(completed.retryDelay);
-          completed.retryDelay++; // Tăng counter cho lần gặp sau
-          _queue.insert(insertIndex, completed);
-        }
-        // Nếu chưa từng sai, item biến mất (hoàn thành)
-
-        _currentWasMistaken = false; // Reset cho item tiếp theo
-        _isCorrect = false;
-        if (_queue.isEmpty) _isComplete = true;
-        notifyListeners();
-      });
+      if (!isAiMode) {
+        Future.delayed(const Duration(milliseconds: 600), () {
+          next();
+        });
+      }
     } else {
       _isWrong = true;
       _showHint = false;
@@ -136,6 +167,27 @@ class PracticeNotifier extends ChangeNotifier {
     return correct;
   }
 
+  /// Manually advance to the next item in the queue.
+  void next() {
+    if (_queue.isEmpty) return;
+
+    final completed = _queue.removeAt(0);
+
+    if (_currentWasMistaken) {
+      // Nếu đã từng sai trong lần encounter này, đẩy về sau
+      final insertIndex = _adaptiveOffset(completed.retryDelay);
+      completed.retryDelay++; // Tăng counter cho lần gặp sau
+      _queue.insert(insertIndex, completed);
+    }
+    // Nếu chưa từng sai, item biến mất (hoàn thành)
+
+    _currentWasMistaken = false; // Reset cho item tiếp theo
+    _isCorrect = false;
+    _aiFeedback = null;
+    if (_queue.isEmpty) _isComplete = true;
+    notifyListeners();
+  }
+
   /// Skip the current item — treated as a miss with the same adaptive delay.
   void skip() {
     if (_queue.isEmpty) return;
@@ -150,6 +202,7 @@ class PracticeNotifier extends ChangeNotifier {
     _showHint = false;
     _isWrong = false;
     _isCorrect = false;
+    _aiFeedback = null;
     notifyListeners();
   }
 
