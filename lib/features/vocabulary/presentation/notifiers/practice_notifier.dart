@@ -1,6 +1,6 @@
 import 'package:flutter/foundation.dart';
 import '../../domain/entities/vocab_item.dart';
-import 'package:repe/core/gemini/gemini_rest_service.dart';
+import 'package:repe/core/groq/groq_rest_service.dart';
 
 enum PracticeMode { normal, swapped, ai }
 
@@ -31,7 +31,7 @@ class PracticeNotifier extends ChangeNotifier {
   PracticeMode _practiceMode = PracticeMode.normal;
   bool _isCheckingAi = false;
   String? _aiFeedback;
-  final _geminiService = GeminiRestService();
+  final _groqService = GroqRestService();
 
   // ── Getters ───────────────────────────────────────────────────────────────
 
@@ -99,7 +99,7 @@ class PracticeNotifier extends ChangeNotifier {
       notifyListeners();
 
       final targetVocab = current.item.key;
-      final result = await _geminiService.verifySentence(targetVocab, answer);
+      final result = await _groqService.verifySentence(targetVocab, answer);
       _isCheckingAi = false;
       if (result != null) {
         correct = result['is_acceptable'] == true;

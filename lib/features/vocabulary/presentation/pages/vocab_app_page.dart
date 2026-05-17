@@ -9,7 +9,7 @@ import '../app_theme.dart';
 import '../notifiers/vocab_app_notifier.dart';
 import 'practice_page.dart';
 import '../notifiers/practice_notifier.dart';
-import 'package:repe/core/gemini/gemini_rest_service.dart';
+import 'package:repe/core/groq/groq_rest_service.dart';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Main Shell
@@ -673,7 +673,7 @@ class _ItemsPanel extends StatelessWidget {
                       child: PopupMenuButton<String>(
                         onSelected: (action) async {
                           if (action == 'delete_key') {
-                            await GeminiRestService().deleteApiKey();
+                            await GroqRestService().deleteApiKey();
                             if (!context.mounted) return;
                             ScaffoldMessenger.of(context).showSnackBar(
                               const SnackBar(content: Text('API Key deleted')),
@@ -686,13 +686,13 @@ class _ItemsPanel extends StatelessWidget {
                           if (action == 'ai') mode = PracticeMode.ai;
 
                           if (mode == PracticeMode.ai) {
-                            final geminiService = GeminiRestService();
-                            final hasKey = await geminiService.hasApiKey();
+                            final groqService = GroqRestService();
+                            final hasKey = await groqService.hasApiKey();
                             if (!hasKey) {
                               if (!context.mounted) return;
                               final key = await _showApiKeyDialog(context);
                               if (key == null || key.isEmpty) return;
-                              await geminiService.saveApiKey(key);
+                              await groqService.saveApiKey(key);
                             }
                           }
                           if (!context.mounted) return;
@@ -1938,7 +1938,7 @@ Future<String?> _showApiKeyDialog(BuildContext context) {
     builder: (context) => AlertDialog(
       backgroundColor: AppColors.surfaceElevated,
       title: const Text(
-        'Gemini API Key',
+        'Groq API Key',
         style: TextStyle(
           color: AppColors.textPrimary,
           fontSize: 18,
@@ -1949,7 +1949,7 @@ Future<String?> _showApiKeyDialog(BuildContext context) {
         controller: ctrl,
         style: const TextStyle(color: AppColors.textPrimary),
         decoration: const InputDecoration(
-          hintText: 'Enter your Google Gemini API Key',
+          hintText: 'Enter your Groq API Key',
           hintStyle: TextStyle(color: AppColors.textSecondary),
         ),
       ),
