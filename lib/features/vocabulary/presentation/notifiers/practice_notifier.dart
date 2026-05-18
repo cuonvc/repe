@@ -30,6 +30,7 @@ class PracticeNotifier extends ChangeNotifier {
       false; // Theo dõi xem item hiện tại có bị sai lần nào không
   PracticeMode _practiceMode = PracticeMode.normal;
   bool _isCheckingAi = false;
+  bool _hasCheckedAi = false;
   String? _aiFeedback;
   final _groqService = GroqRestService();
 
@@ -48,6 +49,7 @@ class PracticeNotifier extends ChangeNotifier {
   bool get isSwapped => _practiceMode == PracticeMode.swapped;
   bool get isAiMode => _practiceMode == PracticeMode.ai;
   bool get isCheckingAi => _isCheckingAi;
+  bool get hasCheckedAi => _hasCheckedAi;
   String? get aiFeedback => _aiFeedback;
 
   /// Nội dung hiển thị làm câu hỏi (tùy theo chế độ)
@@ -101,6 +103,7 @@ class PracticeNotifier extends ChangeNotifier {
       final targetVocab = current.item.key;
       final result = await _groqService.verifySentence(targetVocab, answer);
       _isCheckingAi = false;
+      _hasCheckedAi = true;
       if (result != null) {
         correct = result['is_acceptable'] == true;
         
@@ -114,7 +117,7 @@ class PracticeNotifier extends ChangeNotifier {
         if (result['suggested_sentence'] != null && result['suggested_sentence'].toString().isNotEmpty) {
           feedbacks.add("Suggested: ${result['suggested_sentence']}");
         }
-        _aiFeedback = feedbacks.isEmpty ? null : feedbacks.join("\n");
+        _aiFeedback = feedbacks.isEmpty ? null : feedbacks.join("\n\n");
       } else {
         correct = false;
         _aiFeedback = "API Error: Could not check the sentence.";
@@ -173,17 +176,18 @@ class PracticeNotifier extends ChangeNotifier {
 
     final completed = _queue.removeAt(0);
 
-    if (_currentWasMistaken) {
+    if (_currentWasMistaken && !isAiMode) {
       // Nếu đã từng sai trong lần encounter này, đẩy về sau
       final insertIndex = _adaptiveOffset(completed.retryDelay);
       completed.retryDelay++; // Tăng counter cho lần gặp sau
       _queue.insert(insertIndex, completed);
     }
-    // Nếu chưa từng sai, item biến mất (hoàn thành)
+    // Nếu chưa từng sai hoặc ở chế độ AI, item biến mất (hoàn thành)
 
     _currentWasMistaken = false; // Reset cho item tiếp theo
     _isCorrect = false;
     _aiFeedback = null;
+    _hasCheckedAi = false;
     if (_queue.isEmpty) _isComplete = true;
     notifyListeners();
   }
@@ -194,15 +198,19 @@ class PracticeNotifier extends ChangeNotifier {
 
     _hadAnyError = true;
     final moved = _queue.removeAt(0);
-    final insertIndex = _adaptiveOffset(moved.retryDelay);
-    moved.retryDelay++;
-    _queue.insert(insertIndex, moved);
+    if (!isAiMode) {
+      final insertIndex = _adaptiveOffset(moved.retryDelay);
+      moved.retryDelay++;
+      _queue.insert(insertIndex, moved);
+    }
 
     _currentWasMistaken = false; // Reset cho item tiếp theo
     _showHint = false;
     _isWrong = false;
     _isCorrect = false;
     _aiFeedback = null;
+    _hasCheckedAi = false;
+    if (_queue.isEmpty) _isComplete = true;
     notifyListeners();
   }
 
@@ -235,6 +243,14 @@ class PracticeNotifier extends ChangeNotifier {
     if (offset < min) offset = min;
     if (offset > qLen) offset = qLen;
     return offset;
+  }
+
+  void resetCheckedAi() {
+    if (_hasCheckedAi) {
+      _hasCheckedAi = false;
+      _isWrong = false;
+      notifyListeners();
+    }
   }
 
   void reset() {}

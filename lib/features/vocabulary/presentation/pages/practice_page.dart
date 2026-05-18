@@ -46,6 +46,13 @@ class _PracticePageState extends State<PracticePage>
     ).animate(CurvedAnimation(parent: _shakeCtrl, curve: Curves.elasticIn));
 
     _notifier.addListener(_onNotifierChange);
+    _answerCtrl.addListener(_onAnswerChanged);
+  }
+
+  void _onAnswerChanged() {
+    if (_notifier.isAiMode && _notifier.hasCheckedAi && _answerCtrl.text.isNotEmpty) {
+      _notifier.resetCheckedAi();
+    }
   }
 
   void _onNotifierChange() {
@@ -59,6 +66,7 @@ class _PracticePageState extends State<PracticePage>
   @override
   void dispose() {
     _notifier.removeListener(_onNotifierChange);
+    _answerCtrl.removeListener(_onAnswerChanged);
     _notifier.dispose();
     _shakeCtrl.dispose();
     _answerCtrl.dispose();
@@ -313,7 +321,7 @@ class _PracticePageState extends State<PracticePage>
                                   final isShiftPressed =
                                       HardwareKeyboard.instance.isShiftPressed;
                                   if (!isShiftPressed) {
-                                    if (_notifier.isCorrect) {
+                                    if (_notifier.isCorrect || (_notifier.isAiMode && _notifier.hasCheckedAi)) {
                                       _next();
                                     } else {
                                       _submit();
@@ -367,7 +375,7 @@ class _PracticePageState extends State<PracticePage>
                                 ),
                               ),
                               const SizedBox(width: 8),
-                              (_notifier.isCorrect && _notifier.isAiMode)
+                              (_notifier.isCorrect || (_notifier.isAiMode && _notifier.hasCheckedAi))
                                   ? ElevatedButton.icon(
                                       onPressed: _next,
                                       icon: const Icon(
