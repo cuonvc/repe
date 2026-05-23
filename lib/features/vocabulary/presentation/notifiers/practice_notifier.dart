@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:audioplayers/audioplayers.dart';
 import '../../domain/entities/vocab_item.dart';
 import 'package:repe/core/groq/groq_rest_service.dart';
 
@@ -33,6 +34,7 @@ class PracticeNotifier extends ChangeNotifier {
   bool _hasCheckedAi = false;
   String? _aiFeedback;
   final _groqService = GroqRestService();
+  final _audioPlayer = AudioPlayer();
 
   // ── Getters ───────────────────────────────────────────────────────────────
 
@@ -146,6 +148,9 @@ class PracticeNotifier extends ChangeNotifier {
       _isCorrect = true;
       _isWrong = false;
       _showHint = false;
+      _audioPlayer.play(AssetSource('audio/correct.mp3')).catchError((e) {
+        debugPrint('Error playing sound: $e');
+      });
       notifyListeners();
 
       if (!isAiMode) {
@@ -254,4 +259,10 @@ class PracticeNotifier extends ChangeNotifier {
   }
 
   void reset() {}
+
+  @override
+  void dispose() {
+    _audioPlayer.dispose();
+    super.dispose();
+  }
 }
