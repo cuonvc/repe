@@ -23,6 +23,8 @@ class VocabAppNotifier extends ChangeNotifier {
 
   List<VocabItem> currentItems = [];
 
+  Set<String> selectedForMultiPractice = {};
+
   AppView view = AppView.lists;
   bool isLoading = false;
   String? errorMessage;
@@ -42,10 +44,25 @@ class VocabAppNotifier extends ChangeNotifier {
     }
   }
 
+  void toggleMultiPracticeSelection(String listId) {
+    if (selectedForMultiPractice.contains(listId)) {
+      selectedForMultiPractice.remove(listId);
+    } else {
+      selectedForMultiPractice.add(listId);
+    }
+    notifyListeners();
+  }
+
+  void clearMultiPracticeSelection() {
+    selectedForMultiPractice.clear();
+    notifyListeners();
+  }
+
   Future<void> selectCollection(VocabCollection c) async {
     selectedCollection = c;
     selectedList = null;
     currentItems = [];
+    selectedForMultiPractice.clear();
     view = AppView.lists;
     notifyListeners();
     await _loadLists(c.id);

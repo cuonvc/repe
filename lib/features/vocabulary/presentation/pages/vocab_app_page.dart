@@ -341,10 +341,18 @@ class _ListsPanel extends StatelessWidget {
         _PanelHeader(
           title: collection.name,
           subtitle: '${notifier.currentLists.length} lists',
-          action: ElevatedButton.icon(
-            onPressed: () => _showListDialog(context, notifier),
-            icon: const Icon(Icons.add, size: 16),
-            label: const Text('New List'),
+          action: Row(
+            children: [
+              if (notifier.currentLists.isNotEmpty) ...[
+                _MultiPracticeSplitButton(notifier: notifier),
+                const SizedBox(width: 8),
+              ],
+              ElevatedButton.icon(
+                onPressed: () => _showListDialog(context, notifier),
+                icon: const Icon(Icons.add, size: 16),
+                label: const Text('New List'),
+              ),
+            ],
           ),
         ),
         const Divider(height: 1),
@@ -420,6 +428,17 @@ class _ListCardState extends State<_ListCard> {
             children: [
               Row(
                 children: [
+                  Checkbox(
+                    value: widget.notifier.selectedForMultiPractice.contains(widget.list.id),
+                    onChanged: (val) {
+                      widget.notifier.toggleMultiPracticeSelection(widget.list.id);
+                    },
+                    activeColor: AppColors.accent,
+                    checkColor: Colors.white,
+                    materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    visualDensity: const VisualDensity(horizontal: -4, vertical: -4),
+                  ),
+                  const SizedBox(width: 8),
                   Expanded(
                     child: Text(
                       widget.list.name,
@@ -1968,4 +1987,193 @@ Future<String?> _showApiKeyDialog(BuildContext context) {
       ],
     ),
   );
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Multi-Practice Split Button
+// ─────────────────────────────────────────────────────────────────────────────
+
+class _MultiPracticeSplitButton extends StatefulWidget {
+  final VocabAppNotifier notifier;
+  const _MultiPracticeSplitButton({required this.notifier});
+
+  @override
+  State<_MultiPracticeSplitButton> createState() => _MultiPracticeSplitButtonState();
+}
+
+class _MultiPracticeSplitButtonState extends State<_MultiPracticeSplitButton> {
+  bool _isLoading = false;
+
+  Future<void> _startPractice(PracticeMode mode) async {
+    final selectedIds = widget.notifier.selectedForMultiPractice;
+    if (selectedIds.isEmpty) return;
+
+    setState(() => _isLoading = true);
+
+    try {
+      if (mode == PracticeMode.ai) {
+        final groqService = GroqRestService();
+        final hasKey = await groqService.hasApiKey();
+        if (!hasKey) {
+          if (!mounted) return;
+          final key = await _showApiKeyDialog(context);
+          if (key == null || key.isEmpty) {
+            setState(() => _isLoading = false);
+            return;
+          }
+          await groqService.saveApiKey(key);
+        }
+      }
+
+      final allItems = <VocabItem>[];
+      for (final listId in selectedIds) {
+        final items = await widget.notifier.fetchItemsByList(listId);
+        allItems.addAll(items);
+      }
+
+      if (!mounted) return;
+
+      if (allItems.isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('No items found in selected lists.')),
+        );
+        return;
+      }
+
+      final wasPerfect = await Navigator.push<bool>(
+        context,
+        MaterialPageRoute(
+          builder: (_) => PracticePage(
+            listName: 'Multiple Lists (${selectedIds.length})',
+            items: allItems,
+            initialPracticeMode: mode,
+          ),
+        ),
+      );
+
+      if (wasPerfect == true && mounted) {
+        for (final listId in selectedIds) {
+          widget.notifier.autoMarkCompleted(listId);
+        }
+      }
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isEnabled = widget.notifier.selectedForMultiPractice.isNotEmpty && !_isLoading;
+    final opacity = isEnabled ? 1.0 : 0.5;
+
+    return Opacity(
+      opacity: opacity,
+      child: Container(
+        height: 32,
+        clipBehavior: Clip.antiAlias,
+        decoration: BoxDecoration(
+          color: isEnabled ? AppColors.accent : AppColors.surfaceElevated,
+          borderRadius: BorderRadius.circular(10),
+          boxShadow: isEnabled
+              ? [
+                  BoxShadow(
+                    color: AppColors.accent.withOpacity(0.3),
+                    blurRadius: 8,
+                    offset: const Offset(0, 2),
+                  ),
+                ]
+              : null,
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Material(
+              color: Colors.transparent,
+              child: InkWell(
+                onTap: isEnabled ? () => _startPractice(PracticeMode.normal) : null,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: Center(
+                    child: Row(
+                      children: [
+                        if (_isLoading)
+                          const SizedBox(
+                            width: 14,
+                            height: 14,
+                            child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                          )
+                        else
+                          const Icon(
+                            Icons.play_arrow_rounded,
+                            color: Colors.white,
+                            size: 18,
+                          ),
+                        const SizedBox(width: 6),
+                        const Text(
+                          'Practice Multiple',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.w600,
+                            fontSize: 13,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            VerticalDivider(
+              width: 1,
+              thickness: 1,
+              color: Colors.white.withOpacity(0.2),
+              indent: 10,
+              endIndent: 10,
+            ),
+            Theme(
+              data: Theme.of(context).copyWith(hoverColor: Colors.white.withOpacity(0.1)),
+              child: PopupMenuButton<String>(
+                enabled: isEnabled,
+                onSelected: (action) async {
+                  if (action == 'delete_key') {
+                    await GroqRestService().deleteApiKey();
+                    if (!context.mounted) return;
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text('API Key deleted')),
+                    );
+                    return;
+                  }
+
+                  PracticeMode mode = PracticeMode.normal;
+                  if (action == 'swapped') mode = PracticeMode.swapped;
+                  if (action == 'ai') mode = PracticeMode.ai;
+
+                  _startPractice(mode);
+                },
+                offset: const Offset(0, 45),
+                itemBuilder: (context) => [
+                  const PopupMenuItem(value: 'normal', child: Text('Key ➔ Value')),
+                  const PopupMenuItem(value: 'swapped', child: Text('Value ➔ Key')),
+                  const PopupMenuItem(value: 'ai', child: Text('Practice with AI')),
+                  const PopupMenuItem(
+                    value: 'delete_key',
+                    child: Text('Delete API Key', style: TextStyle(color: AppColors.error)),
+                  ),
+                ],
+                child: Container(
+                  width: 32,
+                  alignment: Alignment.center,
+                  child: const Icon(
+                    Icons.keyboard_arrow_down_rounded,
+                    color: Colors.white,
+                    size: 18,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }
