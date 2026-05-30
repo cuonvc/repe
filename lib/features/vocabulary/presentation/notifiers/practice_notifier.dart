@@ -160,7 +160,7 @@ class PracticeNotifier extends ChangeNotifier {
       }
     } else {
       _isWrong = true;
-      _showHint = false;
+      _showHint = !isAiMode;
       _currentWasMistaken = true; // Đánh dấu đã bị sai
       _hadAnyError = true;
 
