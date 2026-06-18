@@ -47,10 +47,19 @@ class _PracticePageState extends State<PracticePage>
 
     _notifier.addListener(_onNotifierChange);
     _answerCtrl.addListener(_onAnswerChanged);
+
+    // For sentence translation mode, generate the first sentence
+    if (widget.initialPracticeMode == PracticeMode.sentenceTranslation) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _notifier.loadVietnameseSentence();
+      });
+    }
   }
 
   void _onAnswerChanged() {
-    if (_notifier.isAiMode && _notifier.hasCheckedAi && _answerCtrl.text.isNotEmpty) {
+    if ((_notifier.isAiMode || _notifier.isSentenceTranslationMode) &&
+        _notifier.hasCheckedAi &&
+        _answerCtrl.text.isNotEmpty) {
       _notifier.resetCheckedAi();
     }
   }
@@ -58,7 +67,9 @@ class _PracticePageState extends State<PracticePage>
   void _onNotifierChange() {
     if (_notifier.isWrong) {
       _shakeCtrl.forward(from: 0);
-    } else if (_notifier.isCorrect && !_notifier.isAiMode) {
+    } else if (_notifier.isCorrect &&
+        !_notifier.isAiMode &&
+        !_notifier.isSentenceTranslationMode) {
       _answerCtrl.clear();
     }
   }
@@ -206,7 +217,9 @@ class _PracticePageState extends State<PracticePage>
                               child: Column(
                                 children: [
                                   Text(
-                                    _notifier.isAiMode
+                                    _notifier.isSentenceTranslationMode
+                                        ? 'TRANSLATE TO ENGLISH'
+                                        : _notifier.isAiMode
                                         ? 'WRITE A SENTENCE USING THE WORD'
                                         : 'TYPE THE TRANSLATION',
                                     style: const TextStyle(
@@ -217,16 +230,100 @@ class _PracticePageState extends State<PracticePage>
                                     ),
                                   ),
                                   const SizedBox(height: 20),
-                                  Text(
-                                    _notifier.displayQuestion,
-                                    textAlign: TextAlign.center,
-                                    style: const TextStyle(
-                                      fontSize: 36,
-                                      fontWeight: FontWeight.w700,
-                                      color: AppColors.textPrimary,
-                                      height: 1.2,
+                                  // ── Sentence Translation: Vietnamese prompt ──
+                                  if (_notifier.isSentenceTranslationMode) ...[
+                                    if (_notifier.isGeneratingSentence)
+                                      const Padding(
+                                        padding: EdgeInsets.symmetric(
+                                          vertical: 12,
+                                        ),
+                                        child: Row(
+                                          mainAxisAlignment:
+                                              MainAxisAlignment.center,
+                                          children: [
+                                            SizedBox(
+                                              width: 18,
+                                              height: 18,
+                                              child:
+                                                  CircularProgressIndicator(
+                                                strokeWidth: 2,
+                                                color: AppColors.accentLight,
+                                              ),
+                                            ),
+                                            SizedBox(width: 12),
+                                            Text(
+                                              'Generating sentence…',
+                                              style: TextStyle(
+                                                fontSize: 14,
+                                                color: AppColors.textSecondary,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      )
+                                    else if (_notifier
+                                            .currentVietnameseSentence !=
+                                        null) ...[
+                                      Text(
+                                        _notifier.currentVietnameseSentence!,
+                                        textAlign: TextAlign.center,
+                                        style: const TextStyle(
+                                          fontSize: 28,
+                                          fontWeight: FontWeight.w700,
+                                          color: AppColors.textPrimary,
+                                          height: 1.3,
+                                        ),
+                                      ),
+                                      if (_notifier
+                                          .currentUsedVocab.isNotEmpty) ...[
+                                        const SizedBox(height: 10),
+                                        Wrap(
+                                          alignment: WrapAlignment.center,
+                                          spacing: 6,
+                                          children:
+                                              _notifier.currentUsedVocab
+                                                  .map(
+                                                    (w) => Container(
+                                                      padding:
+                                                          const EdgeInsets.symmetric(
+                                                        horizontal: 8,
+                                                        vertical: 3,
+                                                      ),
+                                                      decoration: BoxDecoration(
+                                                        color:
+                                                            AppColors.accentDim,
+                                                        borderRadius:
+                                                            BorderRadius.circular(
+                                                          6,
+                                                        ),
+                                                      ),
+                                                      child: Text(
+                                                        w,
+                                                        style: const TextStyle(
+                                                          fontSize: 11,
+                                                          color:
+                                                              AppColors.accentLight,
+                                                          fontWeight:
+                                                              FontWeight.w600,
+                                                        ),
+                                                      ),
+                                                    ),
+                                                  )
+                                                  .toList(),
+                                        ),
+                                      ],
+                                    ],
+                                  ] else
+                                    Text(
+                                      _notifier.displayQuestion,
+                                      textAlign: TextAlign.center,
+                                      style: const TextStyle(
+                                        fontSize: 36,
+                                        fontWeight: FontWeight.w700,
+                                        color: AppColors.textPrimary,
+                                        height: 1.2,
+                                      ),
                                     ),
-                                  ),
                                   // ── Hint area ───────────────────────────────
                                   AnimatedSize(
                                     duration: const Duration(milliseconds: 200),
@@ -321,7 +418,11 @@ class _PracticePageState extends State<PracticePage>
                                   final isShiftPressed =
                                       HardwareKeyboard.instance.isShiftPressed;
                                   if (!isShiftPressed) {
-                                    if (_notifier.isCorrect || (_notifier.isAiMode && _notifier.hasCheckedAi)) {
+                                    if (_notifier.isCorrect ||
+                                        ((_notifier.isAiMode ||
+                                                _notifier
+                                                    .isSentenceTranslationMode) &&
+                                            _notifier.hasCheckedAi)) {
                                       _next();
                                     } else {
                                       _submit();
@@ -336,14 +437,24 @@ class _PracticePageState extends State<PracticePage>
                               controller: _answerCtrl,
                               focusNode: _focusNode,
                               autofocus: true,
-                              maxLines: _notifier.isAiMode ? 4 : 1,
-                              minLines: _notifier.isAiMode ? 2 : 1,
+                              maxLines:
+                                  (_notifier.isAiMode ||
+                                          _notifier.isSentenceTranslationMode)
+                                      ? 4
+                                      : 1,
+                              minLines:
+                                  (_notifier.isAiMode ||
+                                          _notifier.isSentenceTranslationMode)
+                                      ? 2
+                                      : 1,
                               style: const TextStyle(
                                 fontSize: 16,
                                 color: AppColors.textPrimary,
                               ),
                               decoration: InputDecoration(
-                                hintText: _notifier.isAiMode
+                                hintText: _notifier.isSentenceTranslationMode
+                                    ? 'Type your English translation here…'
+                                    : _notifier.isAiMode
                                     ? 'Type your sentence here…'
                                     : 'Type the translation here…',
                               ),
@@ -375,7 +486,11 @@ class _PracticePageState extends State<PracticePage>
                                 ),
                               ),
                               const SizedBox(width: 8),
-                              (_notifier.isCorrect || (_notifier.isAiMode && _notifier.hasCheckedAi))
+                              (_notifier.isCorrect ||
+                                      ((_notifier.isAiMode ||
+                                              _notifier
+                                                  .isSentenceTranslationMode) &&
+                                          _notifier.hasCheckedAi))
                                   ? ElevatedButton.icon(
                                       onPressed: _next,
                                       icon: const Icon(
@@ -387,9 +502,13 @@ class _PracticePageState extends State<PracticePage>
                                   : ElevatedButton.icon(
                                       onPressed:
                                           _answerCtrl.text.trim().isEmpty ||
-                                              _notifier.isCheckingAi
-                                          ? null
-                                          : _submit,
+                                                  _notifier.isCheckingAi ||
+                                                  (_notifier
+                                                          .isSentenceTranslationMode &&
+                                                      _notifier
+                                                          .isGeneratingSentence)
+                                              ? null
+                                              : _submit,
                                       icon: _notifier.isCheckingAi
                                           ? const SizedBox(
                                               width: 16,

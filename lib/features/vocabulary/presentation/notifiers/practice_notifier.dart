@@ -3,7 +3,7 @@ import 'package:audioplayers/audioplayers.dart';
 import '../../domain/entities/vocab_item.dart';
 import 'package:repe/core/groq/groq_rest_service.dart';
 
-enum PracticeMode { normal, swapped, ai }
+enum PracticeMode { normal, swapped, ai, sentenceTranslation }
 
 class PracticeItem {
   final VocabItem item;
@@ -33,6 +33,11 @@ class PracticeNotifier extends ChangeNotifier {
   bool _isCheckingAi = false;
   bool _hasCheckedAi = false;
   String? _aiFeedback;
+  // ── Sentence Translation specific state ───────────────────────────────────
+  String? _currentVietnameseSentence;
+  String? _currentCorrectEnglish;
+  List<String> _currentUsedVocab = [];
+  bool _isGeneratingSentence = false;
   final _groqService = GroqRestService();
   final _audioPlayer = AudioPlayer();
 
@@ -50,9 +55,15 @@ class PracticeNotifier extends ChangeNotifier {
   double get progress => _totalItems == 0 ? 1.0 : completedItems / _totalItems;
   bool get isSwapped => _practiceMode == PracticeMode.swapped;
   bool get isAiMode => _practiceMode == PracticeMode.ai;
+  bool get isSentenceTranslationMode =>
+      _practiceMode == PracticeMode.sentenceTranslation;
   bool get isCheckingAi => _isCheckingAi;
   bool get hasCheckedAi => _hasCheckedAi;
   String? get aiFeedback => _aiFeedback;
+  String? get currentVietnameseSentence => _currentVietnameseSentence;
+  String? get currentCorrectEnglish => _currentCorrectEnglish;
+  List<String> get currentUsedVocab => _currentUsedVocab;
+  bool get isGeneratingSentence => _isGeneratingSentence;
 
   /// Nội dung hiển thị làm câu hỏi (tùy theo chế độ)
   String get displayQuestion =>
@@ -91,13 +102,78 @@ class PracticeNotifier extends ChangeNotifier {
   ///   - 1 prior reinsert  → 4 positions later
   ///   - 2 prior reinserts → 6 positions later
   ///   - 3+ prior reinserts → pushed ¾ toward the end (reduced frequency)
+
+  /// Loads a Vietnamese sentence for the current item (sentenceTranslation mode).
+  Future<void> loadVietnameseSentence() async {
+    if (_queue.isEmpty) return;
+    _isGeneratingSentence = true;
+    _currentVietnameseSentence = null;
+    _currentCorrectEnglish = null;
+    _currentUsedVocab = [];
+    notifyListeners();
+
+    // Use up to 3 items from the queue as context for the sentence
+    final vocabItems = _queue
+        .take(3)
+        .map((pi) => {'key': pi.item.key, 'value': pi.item.value})
+        .toList();
+
+    final result = await _groqService.generateVietnameseSentence(vocabItems);
+    _isGeneratingSentence = false;
+    if (result != null) {
+      _currentVietnameseSentence =
+          result['vietnamese_sentence']?.toString() ?? '';
+      _currentCorrectEnglish = result['english_answer']?.toString() ?? '';
+      final used = result['used_vocab'];
+      if (used is List) {
+        _currentUsedVocab = used.map((e) => e.toString()).toList();
+      }
+    } else {
+      // Fallback: show vocab value as Vietnamese prompt
+      _currentVietnameseSentence = _queue.first.item.value;
+      _currentCorrectEnglish = _queue.first.item.key;
+    }
+    notifyListeners();
+  }
+
   Future<bool> submit(String answer) async {
     final current = _queue.isNotEmpty ? _queue.first : null;
     if (current == null) return false;
 
     bool correct = false;
 
-    if (isAiMode) {
+    if (isSentenceTranslationMode) {
+      _isCheckingAi = true;
+      _aiFeedback = null;
+      notifyListeners();
+
+      final viSentence = _currentVietnameseSentence ?? current.item.value;
+      final correctEn = _currentCorrectEnglish ?? current.item.key;
+      final result = await _groqService.checkSentenceTranslation(
+        viSentence,
+        correctEn,
+        answer,
+      );
+      _isCheckingAi = false;
+      _hasCheckedAi = true;
+      if (result != null) {
+        correct = result['is_acceptable'] == true;
+        List<String> feedbacks = [];
+        if (result['translation_error'] != null &&
+            result['translation_error'].toString().isNotEmpty) {
+          feedbacks.add('Lỗi dịch: ${result['translation_error']}');
+        }
+        if (result['suggested_translation'] != null &&
+            result['suggested_translation'].toString().isNotEmpty) {
+          feedbacks.add('Gợi ý: ${result['suggested_translation']}');
+        }
+        _aiFeedback = feedbacks.isEmpty ? null : feedbacks.join('\n\n');
+      } else {
+        correct = false;
+        _aiFeedback = 'API Error: Could not check the translation.';
+      }
+      notifyListeners();
+    } else if (isAiMode) {
       _isCheckingAi = true;
       _aiFeedback = null;
       notifyListeners();
@@ -153,14 +229,14 @@ class PracticeNotifier extends ChangeNotifier {
       });
       notifyListeners();
 
-      if (!isAiMode) {
+      if (!isAiMode && !isSentenceTranslationMode) {
         Future.delayed(const Duration(milliseconds: 600), () {
           next();
         });
       }
     } else {
       _isWrong = true;
-      _showHint = !isAiMode;
+      _showHint = !isAiMode && !isSentenceTranslationMode;
       _currentWasMistaken = true; // Đánh dấu đã bị sai
       _hadAnyError = true;
 
@@ -181,18 +257,26 @@ class PracticeNotifier extends ChangeNotifier {
 
     final completed = _queue.removeAt(0);
 
-    if (_currentWasMistaken && !isAiMode) {
+    if (_currentWasMistaken && !isAiMode && !isSentenceTranslationMode) {
       // Nếu đã từng sai trong lần encounter này, đẩy về sau
       final insertIndex = _adaptiveOffset(completed.retryDelay);
       completed.retryDelay++; // Tăng counter cho lần gặp sau
       _queue.insert(insertIndex, completed);
     }
-    // Nếu chưa từng sai hoặc ở chế độ AI, item biến mất (hoàn thành)
+    // Nếu chưa từng sai hoặc ở chế độ AI/sentenceTranslation, item biến mất (hoàn thành)
 
     _currentWasMistaken = false; // Reset cho item tiếp theo
     _isCorrect = false;
     _aiFeedback = null;
     _hasCheckedAi = false;
+    // In sentence translation mode, load the next sentence
+    if (_queue.isNotEmpty && isSentenceTranslationMode) {
+      loadVietnameseSentence();
+    } else {
+      _currentVietnameseSentence = null;
+      _currentCorrectEnglish = null;
+      _currentUsedVocab = [];
+    }
     if (_queue.isEmpty) _isComplete = true;
     notifyListeners();
   }
@@ -203,7 +287,7 @@ class PracticeNotifier extends ChangeNotifier {
 
     _hadAnyError = true;
     final moved = _queue.removeAt(0);
-    if (!isAiMode) {
+    if (!isAiMode && !isSentenceTranslationMode) {
       final insertIndex = _adaptiveOffset(moved.retryDelay);
       moved.retryDelay++;
       _queue.insert(insertIndex, moved);
@@ -215,6 +299,14 @@ class PracticeNotifier extends ChangeNotifier {
     _isCorrect = false;
     _aiFeedback = null;
     _hasCheckedAi = false;
+    // In sentence translation mode, load next sentence
+    if (_queue.isNotEmpty && isSentenceTranslationMode) {
+      loadVietnameseSentence();
+    } else {
+      _currentVietnameseSentence = null;
+      _currentCorrectEnglish = null;
+      _currentUsedVocab = [];
+    }
     if (_queue.isEmpty) _isComplete = true;
     notifyListeners();
   }

@@ -2011,7 +2011,7 @@ class _MultiPracticeSplitButtonState extends State<_MultiPracticeSplitButton> {
     setState(() => _isLoading = true);
 
     try {
-      if (mode == PracticeMode.ai) {
+      if (mode == PracticeMode.ai || mode == PracticeMode.sentenceTranslation) {
         final groqService = GroqRestService();
         final hasKey = await groqService.hasApiKey();
         if (!hasKey) {
@@ -2147,6 +2147,9 @@ class _MultiPracticeSplitButtonState extends State<_MultiPracticeSplitButton> {
                   PracticeMode mode = PracticeMode.normal;
                   if (action == 'swapped') mode = PracticeMode.swapped;
                   if (action == 'ai') mode = PracticeMode.ai;
+                  if (action == 'sentence_translation') {
+                    mode = PracticeMode.sentenceTranslation;
+                  }
 
                   _startPractice(mode);
                 },
@@ -2155,6 +2158,20 @@ class _MultiPracticeSplitButtonState extends State<_MultiPracticeSplitButton> {
                   const PopupMenuItem(value: 'normal', child: Text('Key ➔ Value')),
                   const PopupMenuItem(value: 'swapped', child: Text('Value ➔ Key')),
                   const PopupMenuItem(value: 'ai', child: Text('Practice with AI')),
+                  const PopupMenuItem(
+                    value: 'sentence_translation',
+                    child: Row(
+                      children: [
+                        Icon(
+                          Icons.translate_rounded,
+                          size: 15,
+                          color: AppColors.accentLight,
+                        ),
+                        SizedBox(width: 8),
+                        Text('Sentence Translation'),
+                      ],
+                    ),
+                  ),
                   const PopupMenuItem(
                     value: 'delete_key',
                     child: Text('Delete API Key', style: TextStyle(color: AppColors.error)),
