@@ -17,21 +17,23 @@ void main() async {
     databaseFactory = databaseFactoryFfi;
   }
 
-  // Initialize window
-  await windowManager.ensureInitialized();
-  const windowOptions = WindowOptions(
-    size: Size(1200, 800),
-    minimumSize: Size(900, 600),
-    center: true,
-    backgroundColor: Colors.transparent,
-    skipTaskbar: false,
-    titleBarStyle: TitleBarStyle.hidden,
-    title: 'Repe — Vocabulary Learning',
-  );
-  windowManager.waitUntilReadyToShow(windowOptions, () async {
-    await windowManager.show();
-    await windowManager.focus();
-  });
+  // Initialize window for desktop platforms
+  if (Platform.isWindows || Platform.isLinux || Platform.isMacOS) {
+    await windowManager.ensureInitialized();
+    const windowOptions = WindowOptions(
+      size: Size(1200, 800),
+      minimumSize: Size(900, 600),
+      center: true,
+      backgroundColor: Colors.transparent,
+      skipTaskbar: false,
+      titleBarStyle: TitleBarStyle.hidden,
+      title: 'Repe — Vocabulary Learning',
+    );
+    windowManager.waitUntilReadyToShow(windowOptions, () async {
+      await windowManager.show();
+      await windowManager.focus();
+    });
+  }
 
   // Wire up dependencies
   final repository = VocabRepositoryImpl(DatabaseService.instance);

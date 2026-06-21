@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:speech_to_text/speech_to_text.dart';
 import '../../domain/entities/vocab_item.dart';
 import '../app_theme.dart';
 import '../notifiers/practice_notifier.dart';
@@ -28,6 +29,13 @@ class _PracticePageState extends State<PracticePage>
   final TextEditingController _answerCtrl = TextEditingController();
   final FocusNode _focusNode = FocusNode();
 
+  // Voice input
+  final _speech = SpeechToText();
+  bool _speechReady = false;
+  bool _isListening = false;
+  String? _englishLocaleId;
+  String? _vietnameseLocaleId;
+
   @override
   void initState() {
     super.initState();
@@ -47,6 +55,34 @@ class _PracticePageState extends State<PracticePage>
 
     _notifier.addListener(_onNotifierChange);
     _answerCtrl.addListener(_onAnswerChanged);
+
+    // Init speech recognition
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      final ready = await _speech.initialize(
+        onError: (e) => print('[STT] error: ${e.errorMsg} (permanent: ${e.permanent})'),
+        onStatus: (s) => print('[STT] status: $s'),
+        debugLogging: true,
+      );
+      print('[STT] initialize() returned: $ready');
+      if (ready) {
+        try {
+          final locales = await _speech.locales();
+          for (final loc in locales) {
+            print('[STT] found locale: ${loc.localeId} (${loc.name})');
+            if (loc.localeId.toLowerCase().startsWith('en') && _englishLocaleId == null) {
+              _englishLocaleId = loc.localeId;
+            } else if (loc.localeId.toLowerCase().startsWith('vi') && _vietnameseLocaleId == null) {
+              _vietnameseLocaleId = loc.localeId;
+            }
+          }
+          print('[STT] Selected English Locale: $_englishLocaleId');
+          print('[STT] Selected Vietnamese Locale: $_vietnameseLocaleId');
+        } catch (e) {
+          print('[STT] error fetching locales: $e');
+        }
+      }
+      if (mounted) setState(() => _speechReady = ready);
+    });
 
     // For sentence translation mode, generate the first sentence
     if (widget.initialPracticeMode == PracticeMode.sentenceTranslation) {
@@ -82,7 +118,50 @@ class _PracticePageState extends State<PracticePage>
     _shakeCtrl.dispose();
     _answerCtrl.dispose();
     _focusNode.dispose();
+    _speech.stop();
     super.dispose();
+  }
+
+  Future<void> _toggleListening() async {
+    if (!_speechReady) return;
+    if (_isListening) {
+      await _speech.stop();
+      setState(() => _isListening = false);
+      return;
+    }
+
+    _answerCtrl.clear();
+    setState(() => _isListening = true);
+
+    // Cancel any lingering sessions to prevent old buffers/results from leaking
+    await _speech.cancel();
+
+    final isEnglishExpected = _notifier.isSwapped || _notifier.isAiMode || _notifier.isSentenceTranslationMode;
+    final targetLocaleId = isEnglishExpected ? _englishLocaleId : _vietnameseLocaleId;
+    print('[STT] Listening started. Target locale: $targetLocaleId (English expected: $isEnglishExpected)');
+
+    await _speech.listen(
+      onResult: (result) {
+        if (!mounted) return;
+        setState(() {
+          final words = result.recognizedWords;
+          _answerCtrl.text = words;
+          _answerCtrl.selection =
+              TextSelection.collapsed(offset: words.length);
+          if (result.finalResult) {
+            _isListening = false;
+            _focusNode.requestFocus();
+          }
+        });
+      },
+      listenOptions: SpeechListenOptions(
+        listenFor: const Duration(seconds: 60),
+        pauseFor: const Duration(seconds: 10),
+        cancelOnError: true,
+        localeId: targetLocaleId,
+        listenMode: ListenMode.dictation,
+      ),
+    );
   }
 
   Future<void> _submit() async {
@@ -405,60 +484,74 @@ class _PracticePageState extends State<PracticePage>
                           ),
                           const SizedBox(height: 28),
                           // ── Input ─────────────────────────────────────────
-                          Focus(
-                            onKeyEvent: (node, event) {
-                              if (event is KeyDownEvent) {
-                                if (event.logicalKey ==
-                                    LogicalKeyboardKey.escape) {
-                                  _notifier.skip();
-                                  return KeyEventResult.handled;
-                                }
-                                if (event.logicalKey ==
-                                    LogicalKeyboardKey.enter) {
-                                  final isShiftPressed =
-                                      HardwareKeyboard.instance.isShiftPressed;
-                                  if (!isShiftPressed) {
-                                    if (_notifier.isCorrect ||
-                                        ((_notifier.isAiMode ||
-                                                _notifier
-                                                    .isSentenceTranslationMode) &&
-                                            _notifier.hasCheckedAi)) {
-                                      _next();
-                                    } else {
-                                      _submit();
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.end,
+                            children: [
+                              Expanded(
+                                child: Focus(
+                                  onKeyEvent: (node, event) {
+                                    if (event is KeyDownEvent) {
+                                      if (event.logicalKey ==
+                                          LogicalKeyboardKey.escape) {
+                                        _notifier.skip();
+                                        return KeyEventResult.handled;
+                                      }
+                                      if (event.logicalKey ==
+                                          LogicalKeyboardKey.enter) {
+                                        final isShiftPressed =
+                                            HardwareKeyboard.instance.isShiftPressed;
+                                        if (!isShiftPressed) {
+                                          if (_notifier.isCorrect ||
+                                              ((_notifier.isAiMode ||
+                                                      _notifier
+                                                          .isSentenceTranslationMode) &&
+                                                  _notifier.hasCheckedAi)) {
+                                            _next();
+                                          } else {
+                                            _submit();
+                                          }
+                                          return KeyEventResult.handled;
+                                        }
+                                      }
                                     }
-                                    return KeyEventResult.handled;
-                                  }
-                                }
-                              }
-                              return KeyEventResult.ignored;
-                            },
-                            child: TextField(
-                              controller: _answerCtrl,
-                              focusNode: _focusNode,
-                              autofocus: true,
-                              maxLines:
-                                  (_notifier.isAiMode ||
-                                          _notifier.isSentenceTranslationMode)
-                                      ? 4
-                                      : 1,
-                              minLines:
-                                  (_notifier.isAiMode ||
-                                          _notifier.isSentenceTranslationMode)
-                                      ? 2
-                                      : 1,
-                              style: const TextStyle(
-                                fontSize: 16,
-                                color: AppColors.textPrimary,
+                                    return KeyEventResult.ignored;
+                                  },
+                                  child: TextField(
+                                    controller: _answerCtrl,
+                                    focusNode: _focusNode,
+                                    autofocus: true,
+                                    maxLines:
+                                        (_notifier.isAiMode ||
+                                                _notifier.isSentenceTranslationMode)
+                                            ? 4
+                                            : 1,
+                                    minLines:
+                                        (_notifier.isAiMode ||
+                                                _notifier.isSentenceTranslationMode)
+                                            ? 2
+                                            : 1,
+                                    style: const TextStyle(
+                                      fontSize: 16,
+                                      color: AppColors.textPrimary,
+                                    ),
+                                    decoration: InputDecoration(
+                                      hintText: _notifier.isSentenceTranslationMode
+                                          ? 'Type your English translation here…'
+                                          : _notifier.isAiMode
+                                          ? 'Type your sentence here…'
+                                          : 'Type the translation here…',
+                                    ),
+                                  ),
+                                ),
                               ),
-                              decoration: InputDecoration(
-                                hintText: _notifier.isSentenceTranslationMode
-                                    ? 'Type your English translation here…'
-                                    : _notifier.isAiMode
-                                    ? 'Type your sentence here…'
-                                    : 'Type the translation here…',
+                              const SizedBox(width: 8),
+                              // ── Mic button ──────────────────────────────
+                              _VoiceButton(
+                                isListening: _isListening,
+                                isReady: _speechReady,
+                                onTap: _toggleListening,
                               ),
-                            ),
+                            ],
                           ),
                           const SizedBox(height: 16),
                           // ── Actions ───────────────────────────────────────
@@ -612,6 +705,57 @@ class _CompletionScreen extends StatelessWidget {
               label: const Text('Back to List'),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Voice Button
+// ─────────────────────────────────────────────────────────────────────────────
+
+class _VoiceButton extends StatelessWidget {
+  final bool isListening;
+  final bool isReady;
+  final VoidCallback? onTap;
+
+  const _VoiceButton({
+    required this.isListening,
+    required this.isReady,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: isListening ? 'Stop listening' : 'Speak your answer',
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 200),
+        width: 48,
+        height: 48,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: isListening
+              ? AppColors.error.withOpacity(0.15)
+              : AppColors.surface,
+          border: Border.all(
+            color: isListening ? AppColors.error : AppColors.border,
+            width: 1.5,
+          ),
+        ),
+        child: IconButton(
+          onPressed: isReady ? onTap : null,
+          icon: Icon(
+            isListening ? Icons.stop_rounded : Icons.mic_rounded,
+            size: 20,
+            color: isListening
+                ? AppColors.error
+                : isReady
+                    ? AppColors.textSecondary
+                    : AppColors.border,
+          ),
+          tooltip: null,
         ),
       ),
     );
