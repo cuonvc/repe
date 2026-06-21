@@ -24,6 +24,49 @@ class VocabAppPage extends StatelessWidget {
       listenable: VocabAppScope.of(context),
       builder: (context, _) {
         final notifier = VocabAppScope.of(context);
+        final isMobile = MediaQuery.sizeOf(context).width < 600;
+
+        final contentPanel = notifier.selectedCollection == null
+            ? const _WelcomePanel()
+            : notifier.view == AppView.items &&
+                  notifier.selectedList != null
+            ? _ItemsPanel(notifier: notifier)
+            : _ListsPanel(notifier: notifier);
+
+        if (isMobile) {
+          return Scaffold(
+            backgroundColor: AppColors.bgPrimary,
+            appBar: AppBar(
+              backgroundColor: AppColors.bgSecondary,
+              elevation: 0,
+              titleSpacing: 0,
+              title: const Row(
+                children: [
+                  Icon(
+                    Icons.auto_stories,
+                    color: AppColors.accentLight,
+                    size: 16,
+                  ),
+                  SizedBox(width: 8),
+                  Text(
+                    'Repe',
+                    style: TextStyle(
+                      color: AppColors.textPrimary,
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            drawer: Drawer(
+              backgroundColor: AppColors.bgSecondary,
+              child: SafeArea(child: _Sidebar(notifier: notifier)),
+            ),
+            body: contentPanel,
+          );
+        }
+
         return Scaffold(
           backgroundColor: AppColors.bgPrimary,
           appBar: const PreferredSize(
@@ -55,14 +98,7 @@ class VocabAppPage extends StatelessWidget {
             children: [
               _Sidebar(notifier: notifier),
               const VerticalDivider(width: 1),
-              Expanded(
-                child: notifier.selectedCollection == null
-                    ? const _WelcomePanel()
-                    : notifier.view == AppView.items &&
-                          notifier.selectedList != null
-                    ? _ItemsPanel(notifier: notifier)
-                    : _ListsPanel(notifier: notifier),
-              ),
+              Expanded(child: contentPanel),
             ],
           ),
         );
@@ -204,6 +240,7 @@ class _CollectionTileState extends State<_CollectionTile> {
 
   @override
   Widget build(BuildContext context) {
+    final isMobile = MediaQuery.sizeOf(context).width < 600;
     return MouseRegion(
       onEnter: (_) => setState(() => _hovered = true),
       onExit: (_) => setState(() => _hovered = false),
@@ -250,7 +287,7 @@ class _CollectionTileState extends State<_CollectionTile> {
                   ),
                 ),
               ),
-              if (_hovered || widget.isSelected) ...[
+              if (_hovered || widget.isSelected || isMobile) ...[
                 _IconBtn(
                   icon: Icons.edit_outlined,
                   size: 14,
@@ -334,19 +371,21 @@ class _ListsPanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final collection = notifier.selectedCollection!;
+    final isMobile = MediaQuery.sizeOf(context).width < 600;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // ── Header ──────────────────────────────────────────────────────────
+        // ── Header ──────────────────────────────────────────
         _PanelHeader(
           title: collection.name,
           subtitle: '${notifier.currentLists.length} lists',
-          action: Row(
+          action: Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              if (notifier.currentLists.isNotEmpty) ...[
+              if (notifier.currentLists.isNotEmpty)
                 _MultiPracticeSplitButton(notifier: notifier),
-                const SizedBox(width: 8),
-              ],
               ElevatedButton.icon(
                 onPressed: () => _showListDialog(context, notifier),
                 icon: const Icon(Icons.add, size: 16),
@@ -356,7 +395,7 @@ class _ListsPanel extends StatelessWidget {
           ),
         ),
         const Divider(height: 1),
-        // ── Grid ────────────────────────────────────────────────────────────
+        // ── Grid ──────────────────────────────────────────
         Expanded(
           child: notifier.currentLists.isEmpty
               ? const _EmptyState(
@@ -365,12 +404,12 @@ class _ListsPanel extends StatelessWidget {
                       'No vocabulary lists yet.\nTap "New List" to create one.',
                 )
               : GridView.builder(
-                  padding: const EdgeInsets.all(24),
-                  gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-                    maxCrossAxisExtent: 280,
+                  padding: EdgeInsets.all(isMobile ? 12 : 24),
+                  gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
+                    maxCrossAxisExtent: isMobile ? 400 : 280,
                     mainAxisExtent: 140,
-                    crossAxisSpacing: 16,
-                    mainAxisSpacing: 16,
+                    crossAxisSpacing: isMobile ? 10 : 16,
+                    mainAxisSpacing: isMobile ? 10 : 16,
                   ),
                   itemCount: notifier.currentLists.length,
                   itemBuilder: (_, i) => _ListCard(
@@ -573,6 +612,7 @@ class _ItemsPanel extends StatelessWidget {
   Widget build(BuildContext context) {
     final list = notifier.selectedList!;
     final items = notifier.currentItems;
+    final isMobile = MediaQuery.sizeOf(context).width < 600;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -589,184 +629,17 @@ class _ItemsPanel extends StatelessWidget {
           ),
           title: list.name,
           subtitle: '${items.length} items',
-          action: Row(
-            children: [
-              OutlinedButton.icon(
-                onPressed: () => _showItemDialog(context, notifier),
-                icon: const Icon(Icons.add, size: 16),
-                label: const Text('Add Item'),
-              ),
-              const SizedBox(width: 8),
-              OutlinedButton.icon(
-                onPressed: () => _showImportDialog(context, notifier),
-                icon: const Icon(Icons.upload_file_outlined, size: 16),
-                label: const Text('Import List'),
-              ),
-              const SizedBox(width: 8),
-              OutlinedButton.icon(
-                onPressed: items.isEmpty
-                    ? null
-                    : () => showDialog(
-                        context: context,
-                        barrierDismissible: false,
-                        builder: (_) =>
-                            _ExportDialog(listName: list.name, items: items),
-                      ),
-                icon: const Icon(Icons.download_outlined, size: 16),
-                label: const Text('Export List'),
-              ),
-              const SizedBox(width: 12),
-              Container(
-                height: 32, // Chiều cao tiêu chuẩn của nút
-                clipBehavior: Clip.antiAlias,
-                decoration: BoxDecoration(
-                  color: AppColors.accent,
-                  borderRadius: BorderRadius.circular(10),
-                  boxShadow: [
-                    BoxShadow(
-                      color: AppColors.accent.withOpacity(0.3),
-                      blurRadius: 8,
-                      offset: const Offset(0, 2),
-                    ),
-                  ],
+          action: isMobile
+              ? _ItemsPanelMobileActions(
+                  notifier: notifier,
+                  list: list,
+                  items: items,
+                )
+              : _ItemsPanelDesktopActions(
+                  notifier: notifier,
+                  list: list,
+                  items: items,
                 ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Material(
-                      color: Colors.transparent,
-                      child: InkWell(
-                        onTap: items.isEmpty
-                            ? null
-                            : () async {
-                                final wasPerfect = await Navigator.push<bool>(
-                                  context,
-                                  MaterialPageRoute(
-                                    builder: (_) => PracticePage(
-                                      listName: list.name,
-                                      items: List.of(items),
-                                      initialPracticeMode: PracticeMode.normal,
-                                    ),
-                                  ),
-                                );
-                                if (wasPerfect == true && context.mounted) {
-                                  notifier.autoMarkCompleted(list.id);
-                                }
-                              },
-                        child: const Padding(
-                          padding: EdgeInsets.symmetric(horizontal: 16),
-                          child: Center(
-                            child: Row(
-                              children: [
-                                Icon(
-                                  Icons.play_arrow_rounded,
-                                  color: Colors.white,
-                                  size: 18, // Nhỏ hơn một chút để tinh tế
-                                ),
-                                SizedBox(width: 6),
-                                Text(
-                                  'Practice',
-                                  style: TextStyle(
-                                    color: Colors.white,
-                                    fontWeight: FontWeight.w600,
-                                    fontSize: 13, // Nhỏ hơn một chút
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                    VerticalDivider(
-                      width: 1,
-                      thickness: 1,
-                      color: Colors.white.withOpacity(0.2),
-                      indent: 10,
-                      endIndent: 10,
-                    ),
-                    Theme(
-                      data: Theme.of(
-                        context,
-                      ).copyWith(hoverColor: Colors.white.withOpacity(0.1)),
-                      child: PopupMenuButton<String>(
-                        onSelected: (action) async {
-                          if (action == 'delete_key') {
-                            await GroqRestService().deleteApiKey();
-                            if (!context.mounted) return;
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(content: Text('API Key deleted')),
-                            );
-                            return;
-                          }
-
-                          PracticeMode mode = PracticeMode.normal;
-                          if (action == 'swapped') mode = PracticeMode.swapped;
-                          if (action == 'ai') mode = PracticeMode.ai;
-
-                          if (mode == PracticeMode.ai) {
-                            final groqService = GroqRestService();
-                            final hasKey = await groqService.hasApiKey();
-                            if (!hasKey) {
-                              if (!context.mounted) return;
-                              final key = await _showApiKeyDialog(context);
-                              if (key == null || key.isEmpty) return;
-                              await groqService.saveApiKey(key);
-                            }
-                          }
-                          if (!context.mounted) return;
-                          final wasPerfect = await Navigator.push<bool>(
-                            context,
-                            MaterialPageRoute(
-                              builder: (_) => PracticePage(
-                                listName: list.name,
-                                items: List.of(items),
-                                initialPracticeMode: mode,
-                              ),
-                            ),
-                          );
-                          if (wasPerfect == true && context.mounted) {
-                            notifier.autoMarkCompleted(list.id);
-                          }
-                        },
-                        offset: const Offset(0, 45),
-                        itemBuilder: (context) => [
-                          const PopupMenuItem(
-                            value: 'normal',
-                            child: Text('Key ➔ Value'),
-                          ),
-                          const PopupMenuItem(
-                            value: 'swapped',
-                            child: Text('Value ➔ Key'),
-                          ),
-                          const PopupMenuItem(
-                            value: 'ai',
-                            child: Text('Practice with AI'),
-                          ),
-                          const PopupMenuItem(
-                            value: 'delete_key',
-                            child: Text(
-                              'Delete API Key',
-                              style: TextStyle(color: AppColors.error),
-                            ),
-                          ),
-                        ],
-                        child: Container(
-                          width: 32, // Chiều rộng cố định cho nút mũi tên
-                          alignment: Alignment.center,
-                          child: const Icon(
-                            Icons.keyboard_arrow_down_rounded,
-                            color: Colors.white,
-                            size: 18,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
         ),
         const Divider(height: 1),
         // ── Table header ────────────────────────────────────────────────────
@@ -819,6 +692,405 @@ class _ItemsPanel extends StatelessWidget {
                   itemBuilder: (_, i) =>
                       _ItemRow(item: items[i], notifier: notifier),
                 ),
+        ),
+      ],
+    );
+  }
+}
+
+// ── Mobile: compact overflow menu for Add/Import/Export + Practice button ──
+
+class _ItemsPanelMobileActions extends StatelessWidget {
+  final VocabAppNotifier notifier;
+  final VocabList list;
+  final List<VocabItem> items;
+  const _ItemsPanelMobileActions({
+    required this.notifier,
+    required this.list,
+    required this.items,
+  });
+
+  Future<void> _practice(BuildContext context, PracticeMode mode) async {
+    if (mode == PracticeMode.ai) {
+      final groqService = GroqRestService();
+      final hasKey = await groqService.hasApiKey();
+      if (!hasKey) {
+        if (!context.mounted) return;
+        final key = await _showApiKeyDialog(context);
+        if (key == null || key.isEmpty) return;
+        await groqService.saveApiKey(key);
+      }
+    }
+    if (!context.mounted) return;
+    final wasPerfect = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => PracticePage(
+          listName: list.name,
+          items: List.of(items),
+          initialPracticeMode: mode,
+        ),
+      ),
+    );
+    if (wasPerfect == true && context.mounted) {
+      notifier.autoMarkCompleted(list.id);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        // ── Quick add button ────────────────────────────────────────────────
+        IconButton(
+          icon: const Icon(Icons.add, color: AppColors.textPrimary),
+          tooltip: 'Add Item',
+          onPressed: () => _showItemDialog(context, notifier),
+        ),
+        // ── Overflow menu for Import / Export ───────────────────────────────
+        PopupMenuButton<String>(
+          icon: const Icon(Icons.more_vert, color: AppColors.textSecondary),
+          tooltip: 'More options',
+          onSelected: (action) async {
+            if (action == 'import') {
+              _showImportDialog(context, notifier);
+            } else if (action == 'export') {
+              showDialog(
+                context: context,
+                barrierDismissible: false,
+                builder: (_) =>
+                    _ExportDialog(listName: list.name, items: items),
+              );
+            } else if (action == 'delete_key') {
+              await GroqRestService().deleteApiKey();
+              if (!context.mounted) return;
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(content: Text('API Key deleted')),
+              );
+            }
+          },
+          itemBuilder: (_) => [
+            const PopupMenuItem(
+              value: 'import',
+              child: Row(
+                children: [
+                  Icon(Icons.upload_file_outlined, size: 16),
+                  SizedBox(width: 8),
+                  Text('Import List'),
+                ],
+              ),
+            ),
+            PopupMenuItem(
+              value: 'export',
+              enabled: items.isNotEmpty,
+              child: const Row(
+                children: [
+                  Icon(Icons.download_outlined, size: 16),
+                  SizedBox(width: 8),
+                  Text('Export List'),
+                ],
+              ),
+            ),
+            const PopupMenuItem(
+              value: 'delete_key',
+              child: Row(
+                children: [
+                  Icon(Icons.key_off_outlined,
+                      size: 16, color: AppColors.error),
+                  SizedBox(width: 8),
+                  Text(
+                    'Delete API Key',
+                    style: TextStyle(color: AppColors.error),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(width: 4),
+        // ── Practice split button ───────────────────────────────────────────
+        Container(
+          height: 36,
+          clipBehavior: Clip.antiAlias,
+          decoration: BoxDecoration(
+            color: items.isEmpty ? AppColors.surfaceElevated : AppColors.accent,
+            borderRadius: BorderRadius.circular(10),
+            boxShadow: items.isEmpty
+                ? null
+                : [
+                    BoxShadow(
+                      color: AppColors.accent.withOpacity(0.3),
+                      blurRadius: 8,
+                      offset: const Offset(0, 2),
+                    ),
+                  ],
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Material(
+                color: Colors.transparent,
+                child: InkWell(
+                  onTap: items.isEmpty
+                      ? null
+                      : () => _practice(context, PracticeMode.normal),
+                  child: const Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 14),
+                    child: Center(
+                      child: Row(
+                        children: [
+                          Icon(Icons.play_arrow_rounded,
+                              color: Colors.white, size: 18),
+                          SizedBox(width: 4),
+                          Text(
+                            'Practice',
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontWeight: FontWeight.w600,
+                              fontSize: 13,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              VerticalDivider(
+                width: 1,
+                thickness: 1,
+                color: Colors.white.withOpacity(0.2),
+                indent: 8,
+                endIndent: 8,
+              ),
+              Theme(
+                data: Theme.of(context)
+                    .copyWith(hoverColor: Colors.white.withOpacity(0.1)),
+                child: PopupMenuButton<String>(
+                  enabled: items.isNotEmpty,
+                  onSelected: (action) async {
+                    PracticeMode mode = PracticeMode.normal;
+                    if (action == 'swapped') mode = PracticeMode.swapped;
+                    if (action == 'ai') mode = PracticeMode.ai;
+                    await _practice(context, mode);
+                  },
+                  offset: const Offset(0, 45),
+                  itemBuilder: (_) => const [
+                    PopupMenuItem(value: 'normal', child: Text('Key ➔ Value')),
+                    PopupMenuItem(
+                        value: 'swapped', child: Text('Value ➔ Key')),
+                    PopupMenuItem(
+                        value: 'ai', child: Text('Practice with AI')),
+                  ],
+                  child: Container(
+                    width: 30,
+                    alignment: Alignment.center,
+                    child: const Icon(
+                      Icons.keyboard_arrow_down_rounded,
+                      color: Colors.white,
+                      size: 18,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+// ── Desktop: full button row (unchanged behavior) ──────────────────────────
+
+class _ItemsPanelDesktopActions extends StatelessWidget {
+  final VocabAppNotifier notifier;
+  final VocabList list;
+  final List<VocabItem> items;
+  const _ItemsPanelDesktopActions({
+    required this.notifier,
+    required this.list,
+    required this.items,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        OutlinedButton.icon(
+          onPressed: () => _showItemDialog(context, notifier),
+          icon: const Icon(Icons.add, size: 16),
+          label: const Text('Add Item'),
+        ),
+        const SizedBox(width: 8),
+        OutlinedButton.icon(
+          onPressed: () => _showImportDialog(context, notifier),
+          icon: const Icon(Icons.upload_file_outlined, size: 16),
+          label: const Text('Import List'),
+        ),
+        const SizedBox(width: 8),
+        OutlinedButton.icon(
+          onPressed: items.isEmpty
+              ? null
+              : () => showDialog(
+                  context: context,
+                  barrierDismissible: false,
+                  builder: (_) =>
+                      _ExportDialog(listName: list.name, items: items),
+                ),
+          icon: const Icon(Icons.download_outlined, size: 16),
+          label: const Text('Export List'),
+        ),
+        const SizedBox(width: 12),
+        Container(
+          height: 32,
+          clipBehavior: Clip.antiAlias,
+          decoration: BoxDecoration(
+            color: AppColors.accent,
+            borderRadius: BorderRadius.circular(10),
+            boxShadow: [
+              BoxShadow(
+                color: AppColors.accent.withOpacity(0.3),
+                blurRadius: 8,
+                offset: const Offset(0, 2),
+              ),
+            ],
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Material(
+                color: Colors.transparent,
+                child: InkWell(
+                  onTap: items.isEmpty
+                      ? null
+                      : () async {
+                          final wasPerfect = await Navigator.push<bool>(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => PracticePage(
+                                listName: list.name,
+                                items: List.of(items),
+                                initialPracticeMode: PracticeMode.normal,
+                              ),
+                            ),
+                          );
+                          if (wasPerfect == true && context.mounted) {
+                            notifier.autoMarkCompleted(list.id);
+                          }
+                        },
+                  child: const Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 16),
+                    child: Center(
+                      child: Row(
+                        children: [
+                          Icon(
+                            Icons.play_arrow_rounded,
+                            color: Colors.white,
+                            size: 18,
+                          ),
+                          SizedBox(width: 6),
+                          Text(
+                            'Practice',
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontWeight: FontWeight.w600,
+                              fontSize: 13,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              VerticalDivider(
+                width: 1,
+                thickness: 1,
+                color: Colors.white.withOpacity(0.2),
+                indent: 10,
+                endIndent: 10,
+              ),
+              Theme(
+                data: Theme.of(
+                  context,
+                ).copyWith(hoverColor: Colors.white.withOpacity(0.1)),
+                child: PopupMenuButton<String>(
+                  onSelected: (action) async {
+                    if (action == 'delete_key') {
+                      await GroqRestService().deleteApiKey();
+                      if (!context.mounted) return;
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(content: Text('API Key deleted')),
+                      );
+                      return;
+                    }
+
+                    PracticeMode mode = PracticeMode.normal;
+                    if (action == 'swapped') mode = PracticeMode.swapped;
+                    if (action == 'ai') mode = PracticeMode.ai;
+
+                    if (mode == PracticeMode.ai) {
+                      final groqService = GroqRestService();
+                      final hasKey = await groqService.hasApiKey();
+                      if (!hasKey) {
+                        if (!context.mounted) return;
+                        final key = await _showApiKeyDialog(context);
+                        if (key == null || key.isEmpty) return;
+                        await groqService.saveApiKey(key);
+                      }
+                    }
+                    if (!context.mounted) return;
+                    final wasPerfect = await Navigator.push<bool>(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => PracticePage(
+                          listName: list.name,
+                          items: List.of(items),
+                          initialPracticeMode: mode,
+                        ),
+                      ),
+                    );
+                    if (wasPerfect == true && context.mounted) {
+                      notifier.autoMarkCompleted(list.id);
+                    }
+                  },
+                  offset: const Offset(0, 45),
+                  itemBuilder: (context) => [
+                    const PopupMenuItem(
+                      value: 'normal',
+                      child: Text('Key ➔ Value'),
+                    ),
+                    const PopupMenuItem(
+                      value: 'swapped',
+                      child: Text('Value ➔ Key'),
+                    ),
+                    const PopupMenuItem(
+                      value: 'ai',
+                      child: Text('Practice with AI'),
+                    ),
+                    const PopupMenuItem(
+                      value: 'delete_key',
+                      child: Text(
+                        'Delete API Key',
+                        style: TextStyle(color: AppColors.error),
+                      ),
+                    ),
+                  ],
+                  child: Container(
+                    width: 32,
+                    alignment: Alignment.center,
+                    child: const Icon(
+                      Icons.keyboard_arrow_down_rounded,
+                      color: Colors.white,
+                      size: 18,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
       ],
     );
@@ -921,6 +1193,50 @@ class _PanelHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isMobile = MediaQuery.sizeOf(context).width < 600;
+    if (isMobile) {
+      return Container(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                if (leading != null) ...[leading!, const SizedBox(width: 8)],
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        title,
+                        style: const TextStyle(
+                          fontSize: 20,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.textPrimary,
+                        ),
+                      ),
+                      if (subtitle != null)
+                        Text(
+                          subtitle!,
+                          style: const TextStyle(
+                            fontSize: 12,
+                            color: AppColors.textSecondary,
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            if (action != null) ...[
+              const SizedBox(height: 12),
+              action!,
+            ],
+          ],
+        ),
+      );
+    }
+
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
       child: Row(

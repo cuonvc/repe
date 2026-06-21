@@ -187,6 +187,7 @@ class _PracticePageState extends State<PracticePage>
 
   @override
   Widget build(BuildContext context) {
+    final isMobile = MediaQuery.sizeOf(context).width < 600;
     return ListenableBuilder(
       listenable: _notifier,
       builder: (context, _) {
@@ -230,414 +231,477 @@ class _PracticePageState extends State<PracticePage>
               ],
             ),
           ),
-          body: Column(
-            children: [
-              // ── Progress bar ──────────────────────────────────────────────
-              LinearProgressIndicator(
-                value: _notifier.progress,
-                backgroundColor: AppColors.surface,
-                valueColor: const AlwaysStoppedAnimation(AppColors.accent),
-                minHeight: 3,
-              ),
-              Expanded(
-                child: Center(
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 600),
-                    child: Padding(
-                      padding: const EdgeInsets.all(32),
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          // ── Queue indicator ─────────────────────────────
-                          Text(
-                            '${_notifier.remaining} remaining',
-                            style: const TextStyle(
-                              fontSize: 12,
-                              color: AppColors.textSecondary,
-                            ),
+          body: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () => FocusManager.instance.primaryFocus?.unfocus(),
+            child: Column(
+              children: [
+                // ── Progress bar ──────────────────────────────────────────────
+                LinearProgressIndicator(
+                  value: _notifier.progress,
+                  backgroundColor: AppColors.surface,
+                  valueColor: const AlwaysStoppedAnimation(AppColors.accent),
+                  minHeight: 3,
+                ),
+                Expanded(
+                  child: LayoutBuilder(
+                    builder: (context, constraints) {
+                      return SingleChildScrollView(
+                        physics: const ClampingScrollPhysics(),
+                        child: ConstrainedBox(
+                          constraints: BoxConstraints(
+                            minHeight: constraints.maxHeight,
                           ),
-                          const SizedBox(height: 32),
-                          // ── Flashcard ────────────────────────────────────
-                          AnimatedBuilder(
-                            animation: _shakeAnim,
-                            builder: (_, child) {
-                              final dx = _shakeCtrl.isAnimating
-                                  ? 8 *
-                                            (_shakeAnim.value % 2 < 1
-                                                ? _shakeAnim.value % 1
-                                                : 1 - _shakeAnim.value % 1) -
-                                        4
-                                  : 0.0;
-                              return Transform.translate(
-                                offset: Offset(dx * 4, 0),
-                                child: child,
-                              );
-                            },
-                            child: AnimatedContainer(
-                              duration: const Duration(milliseconds: 200),
-                              width: double.infinity,
-                              padding: const EdgeInsets.all(32),
-                              decoration: BoxDecoration(
-                                color: _notifier.isWrong
-                                    ? AppColors.error.withOpacity(0.12)
-                                    : _notifier.isCorrect
-                                    ? AppColors.success.withOpacity(0.12)
-                                    : AppColors.surface,
-                                borderRadius: BorderRadius.circular(20),
-                                border: Border.all(
-                                  color: _notifier.isWrong
-                                      ? AppColors.error.withOpacity(0.5)
-                                      : _notifier.isCorrect
-                                      ? AppColors.success.withOpacity(0.5)
-                                      : AppColors.border,
-                                  width: 1.5,
+                          child: Center(
+                            child: ConstrainedBox(
+                              constraints: const BoxConstraints(maxWidth: 600),
+                              child: Padding(
+                                padding: EdgeInsets.symmetric(
+                                  horizontal: isMobile ? 16 : 32,
+                                  vertical: isMobile ? 16 : 32,
                                 ),
-                              ),
-                              child: Column(
-                                children: [
-                                  Text(
-                                    _notifier.isSentenceTranslationMode
-                                        ? 'TRANSLATE TO ENGLISH'
-                                        : _notifier.isAiMode
-                                        ? 'WRITE A SENTENCE USING THE WORD'
-                                        : 'TYPE THE TRANSLATION',
-                                    style: const TextStyle(
-                                      fontSize: 10,
-                                      fontWeight: FontWeight.w700,
-                                      color: AppColors.textSecondary,
-                                      letterSpacing: 1.5,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 20),
-                                  // ── Sentence Translation: Vietnamese prompt ──
-                                  if (_notifier.isSentenceTranslationMode) ...[
-                                    if (_notifier.isGeneratingSentence)
-                                      const Padding(
-                                        padding: EdgeInsets.symmetric(
-                                          vertical: 12,
-                                        ),
-                                        child: Row(
-                                          mainAxisAlignment:
-                                              MainAxisAlignment.center,
-                                          children: [
-                                            SizedBox(
-                                              width: 18,
-                                              height: 18,
-                                              child:
-                                                  CircularProgressIndicator(
-                                                strokeWidth: 2,
-                                                color: AppColors.accentLight,
-                                              ),
-                                            ),
-                                            SizedBox(width: 12),
-                                            Text(
-                                              'Generating sentence…',
-                                              style: TextStyle(
-                                                fontSize: 14,
-                                                color: AppColors.textSecondary,
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                      )
-                                    else if (_notifier
-                                            .currentVietnameseSentence !=
-                                        null) ...[
-                                      Text(
-                                        _notifier.currentVietnameseSentence!,
-                                        textAlign: TextAlign.center,
-                                        style: const TextStyle(
-                                          fontSize: 28,
-                                          fontWeight: FontWeight.w700,
-                                          color: AppColors.textPrimary,
-                                          height: 1.3,
-                                        ),
-                                      ),
-                                      if (_notifier
-                                          .currentUsedVocab.isNotEmpty) ...[
-                                        const SizedBox(height: 10),
-                                        Wrap(
-                                          alignment: WrapAlignment.center,
-                                          spacing: 6,
-                                          children:
-                                              _notifier.currentUsedVocab
-                                                  .map(
-                                                    (w) => Container(
-                                                      padding:
-                                                          const EdgeInsets.symmetric(
-                                                        horizontal: 8,
-                                                        vertical: 3,
-                                                      ),
-                                                      decoration: BoxDecoration(
-                                                        color:
-                                                            AppColors.accentDim,
-                                                        borderRadius:
-                                                            BorderRadius.circular(
-                                                          6,
-                                                        ),
-                                                      ),
-                                                      child: Text(
-                                                        w,
-                                                        style: const TextStyle(
-                                                          fontSize: 11,
-                                                          color:
-                                                              AppColors.accentLight,
-                                                          fontWeight:
-                                                              FontWeight.w600,
-                                                        ),
-                                                      ),
-                                                    ),
-                                                  )
-                                                  .toList(),
-                                        ),
-                                      ],
-                                    ],
-                                  ] else
+                                child: Column(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    // ── Queue indicator ─────────────────────────────
                                     Text(
-                                      _notifier.displayQuestion,
-                                      textAlign: TextAlign.center,
+                                      '${_notifier.remaining} remaining',
                                       style: const TextStyle(
-                                        fontSize: 36,
-                                        fontWeight: FontWeight.w700,
-                                        color: AppColors.textPrimary,
-                                        height: 1.2,
+                                        fontSize: 12,
+                                        color: AppColors.textSecondary,
                                       ),
                                     ),
-                                  // ── Hint area ───────────────────────────────
-                                  AnimatedSize(
-                                    duration: const Duration(milliseconds: 200),
-                                    child: _notifier.showHint
-                                        ? Padding(
-                                            padding: const EdgeInsets.only(
-                                              top: 16,
-                                            ),
-                                            child: Container(
-                                              padding:
-                                                  const EdgeInsets.symmetric(
-                                                    horizontal: 16,
-                                                    vertical: 10,
-                                                  ),
-                                              decoration: BoxDecoration(
-                                                color: AppColors.accentDim,
-                                                borderRadius:
-                                                    BorderRadius.circular(8),
+                                    SizedBox(height: isMobile ? 16 : 32),
+                                    // ── Flashcard ────────────────────────────────────
+                                    AnimatedBuilder(
+                                      animation: _shakeAnim,
+                                      builder: (_, child) {
+                                        final dx = _shakeCtrl.isAnimating
+                                            ? 8 *
+                                                      (_shakeAnim.value % 2 < 1
+                                                          ? _shakeAnim.value % 1
+                                                          : 1 - _shakeAnim.value % 1) -
+                                                  4
+                                            : 0.0;
+                                        return Transform.translate(
+                                          offset: Offset(dx * 4, 0),
+                                          child: child,
+                                        );
+                                      },
+                                      child: AnimatedContainer(
+                                        duration: const Duration(milliseconds: 200),
+                                        width: double.infinity,
+                                        padding: const EdgeInsets.all(32),
+                                        decoration: BoxDecoration(
+                                          color: _notifier.isWrong
+                                              ? AppColors.error.withOpacity(0.12)
+                                              : _notifier.isCorrect
+                                              ? AppColors.success.withOpacity(0.12)
+                                              : AppColors.surface,
+                                          borderRadius: BorderRadius.circular(20),
+                                          border: Border.all(
+                                            color: _notifier.isWrong
+                                                ? AppColors.error.withOpacity(0.5)
+                                                : _notifier.isCorrect
+                                                ? AppColors.success.withOpacity(0.5)
+                                                : AppColors.border,
+                                            width: 1.5,
+                                          ),
+                                        ),
+                                        child: Column(
+                                          children: [
+                                            Text(
+                                              _notifier.isSentenceTranslationMode
+                                                  ? 'TRANSLATE TO ENGLISH'
+                                                  : _notifier.isAiMode
+                                                  ? 'WRITE A SENTENCE USING THE WORD'
+                                                  : 'TYPE THE TRANSLATION',
+                                              style: const TextStyle(
+                                                fontSize: 10,
+                                                fontWeight: FontWeight.w700,
+                                                color: AppColors.textSecondary,
+                                                letterSpacing: 1.5,
                                               ),
-                                              child: Text(
-                                                _notifier.displayHint,
-                                                style: const TextStyle(
-                                                  fontSize: 20,
-                                                  color: AppColors.accentLight,
-                                                  fontWeight: FontWeight.w500,
+                                            ),
+                                            const SizedBox(height: 20),
+                                            // ── Sentence Translation: Vietnamese prompt ──
+                                            if (_notifier.isSentenceTranslationMode) ...[
+                                              if (_notifier.isGeneratingSentence)
+                                                const Padding(
+                                                  padding: EdgeInsets.symmetric(
+                                                    vertical: 12,
+                                                  ),
+                                                  child: Row(
+                                                    mainAxisAlignment:
+                                                        MainAxisAlignment.center,
+                                                    children: [
+                                                      SizedBox(
+                                                        width: 18,
+                                                        height: 18,
+                                                        child:
+                                                            CircularProgressIndicator(
+                                                          strokeWidth: 2,
+                                                          color: AppColors.accentLight,
+                                                        ),
+                                                      ),
+                                                      SizedBox(width: 12),
+                                                      Text(
+                                                        'Generating sentence…',
+                                                        style: TextStyle(
+                                                          fontSize: 14,
+                                                          color: AppColors.textSecondary,
+                                                        ),
+                                                      ),
+                                                    ],
+                                                  ),
+                                                )
+                                              else if (_notifier
+                                                      .currentVietnameseSentence !=
+                                                  null) ...[
+                                                Text(
+                                                  _notifier.currentVietnameseSentence!,
+                                                  textAlign: TextAlign.center,
+                                                  style: TextStyle(
+                                                    fontSize: isMobile ? 20 : 28,
+                                                    fontWeight: FontWeight.w700,
+                                                    color: AppColors.textPrimary,
+                                                    height: 1.3,
+                                                  ),
+                                                ),
+                                                if (_notifier
+                                                    .currentUsedVocab.isNotEmpty) ...[
+                                                  const SizedBox(height: 10),
+                                                  Wrap(
+                                                    alignment: WrapAlignment.center,
+                                                    spacing: 6,
+                                                    children:
+                                                        _notifier.currentUsedVocab
+                                                            .map(
+                                                              (w) => Container(
+                                                                padding:
+                                                                    const EdgeInsets.symmetric(
+                                                                  horizontal: 8,
+                                                                  vertical: 3,
+                                                                ),
+                                                                decoration: BoxDecoration(
+                                                                  color:
+                                                                      AppColors.accentDim,
+                                                                  borderRadius:
+                                                                      BorderRadius.circular(
+                                                                    6,
+                                                                  ),
+                                                                ),
+                                                                child: Text(
+                                                                  w,
+                                                                  style: const TextStyle(
+                                                                    fontSize: 11,
+                                                                    color:
+                                                                        AppColors.accentLight,
+                                                                    fontWeight:
+                                                                        FontWeight.w600,
+                                                                  ),
+                                                                ),
+                                                              ),
+                                                            )
+                                                            .toList(),
+                                                  ),
+                                                ],
+                                              ],
+                                            ] else
+                                              Text(
+                                                _notifier.displayQuestion,
+                                                textAlign: TextAlign.center,
+                                                style: TextStyle(
+                                                  fontSize: isMobile ? 26 : 36,
+                                                  fontWeight: FontWeight.w700,
+                                                  color: AppColors.textPrimary,
+                                                  height: 1.2,
                                                 ),
                                               ),
+                                            // ── Hint area ───────────────────────────────
+                                            AnimatedSize(
+                                              duration: const Duration(milliseconds: 200),
+                                              child: _notifier.showHint
+                                                  ? Padding(
+                                                      padding: const EdgeInsets.only(
+                                                        top: 16,
+                                                      ),
+                                                      child: Container(
+                                                        padding:
+                                                            const EdgeInsets.symmetric(
+                                                              horizontal: 16,
+                                                              vertical: 10,
+                                                            ),
+                                                        decoration: BoxDecoration(
+                                                          color: AppColors.accentDim,
+                                                          borderRadius:
+                                                              BorderRadius.circular(8),
+                                                        ),
+                                                        child: Text(
+                                                          _notifier.displayHint,
+                                                          style: TextStyle(
+                                                            fontSize: isMobile ? 15 : 20,
+                                                            color: AppColors.accentLight,
+                                                            fontWeight: FontWeight.w500,
+                                                          ),
+                                                        ),
+                                                      ),
+                                                    )
+                                                  : const SizedBox.shrink(),
                                             ),
-                                          )
-                                        : const SizedBox.shrink(),
-                                  ),
-                                  // ── Feedback label ───────────────────────────
-                                  if (_notifier.isWrong)
-                                    const Padding(
-                                      padding: EdgeInsets.only(top: 12),
-                                      child: Text(
-                                        '❌ Wrong — try again!',
-                                        style: TextStyle(
-                                          color: AppColors.error,
-                                          fontWeight: FontWeight.w500,
-                                        ),
-                                      ),
-                                    ),
-                                  if (_notifier.isCorrect)
-                                    const Padding(
-                                      padding: EdgeInsets.only(top: 12),
-                                      child: Text(
-                                        '✅ Correct!',
-                                        style: TextStyle(
-                                          color: AppColors.success,
-                                          fontWeight: FontWeight.w600,
-                                        ),
-                                      ),
-                                    ),
-                                  // ── AI Feedback ────────────────────────────
-                                  if (_notifier.aiFeedback != null)
-                                    Padding(
-                                      padding: const EdgeInsets.only(top: 12),
-                                      child: Container(
-                                        padding: const EdgeInsets.all(12),
-                                        decoration: BoxDecoration(
-                                          color: AppColors.surfaceElevated,
-                                          borderRadius: BorderRadius.circular(
-                                            8,
-                                          ),
-                                        ),
-                                        child: Text(
-                                          _notifier.aiFeedback!,
-                                          style: const TextStyle(
-                                            fontSize: 14,
-                                            color: AppColors.textPrimary,
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                ],
-                              ),
-                            ),
-                          ),
-                          const SizedBox(height: 28),
-                          // ── Input ─────────────────────────────────────────
-                          Row(
-                            crossAxisAlignment: CrossAxisAlignment.end,
-                            children: [
-                              Expanded(
-                                child: Focus(
-                                  onKeyEvent: (node, event) {
-                                    if (event is KeyDownEvent) {
-                                      if (event.logicalKey ==
-                                          LogicalKeyboardKey.escape) {
-                                        _notifier.skip();
-                                        return KeyEventResult.handled;
-                                      }
-                                      if (event.logicalKey ==
-                                          LogicalKeyboardKey.enter) {
-                                        final isShiftPressed =
-                                            HardwareKeyboard.instance.isShiftPressed;
-                                        if (!isShiftPressed) {
-                                          if (_notifier.isCorrect ||
-                                              ((_notifier.isAiMode ||
-                                                      _notifier
-                                                          .isSentenceTranslationMode) &&
-                                                  _notifier.hasCheckedAi)) {
-                                            _next();
-                                          } else {
-                                            _submit();
-                                          }
-                                          return KeyEventResult.handled;
-                                        }
-                                      }
-                                    }
-                                    return KeyEventResult.ignored;
-                                  },
-                                  child: TextField(
-                                    controller: _answerCtrl,
-                                    focusNode: _focusNode,
-                                    autofocus: true,
-                                    maxLines:
-                                        (_notifier.isAiMode ||
-                                                _notifier.isSentenceTranslationMode)
-                                            ? 4
-                                            : 1,
-                                    minLines:
-                                        (_notifier.isAiMode ||
-                                                _notifier.isSentenceTranslationMode)
-                                            ? 2
-                                            : 1,
-                                    style: const TextStyle(
-                                      fontSize: 16,
-                                      color: AppColors.textPrimary,
-                                    ),
-                                    decoration: InputDecoration(
-                                      hintText: _notifier.isSentenceTranslationMode
-                                          ? 'Type your English translation here…'
-                                          : _notifier.isAiMode
-                                          ? 'Type your sentence here…'
-                                          : 'Type the translation here…',
-                                    ),
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(width: 8),
-                              // ── Mic button ──────────────────────────────
-                              _VoiceButton(
-                                isListening: _isListening,
-                                isReady: _speechReady,
-                                onTap: _toggleListening,
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 16),
-                          // ── Actions ───────────────────────────────────────
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              OutlinedButton.icon(
-                                onPressed: _notifier.skip,
-                                icon: const Icon(Icons.skip_next, size: 16),
-                                label: const Text('Skip'),
-                              ),
-                              const SizedBox(width: 8),
-                              OutlinedButton.icon(
-                                onPressed: _notifier.toggleHint,
-                                icon: Icon(
-                                  _notifier.showHint
-                                      ? Icons.visibility_off_outlined
-                                      : Icons.visibility_outlined,
-                                  size: 16,
-                                ),
-                                label: Text(
-                                  _notifier.showHint
-                                      ? 'Hide Hint'
-                                      : 'Show Hint',
-                                ),
-                              ),
-                              const SizedBox(width: 8),
-                              (_notifier.isCorrect ||
-                                      ((_notifier.isAiMode ||
-                                              _notifier
-                                                  .isSentenceTranslationMode) &&
-                                          _notifier.hasCheckedAi))
-                                  ? ElevatedButton.icon(
-                                      onPressed: _next,
-                                      icon: const Icon(
-                                        Icons.arrow_forward_rounded,
-                                        size: 16,
-                                      ),
-                                      label: const Text('Next (Enter)'),
-                                    )
-                                  : ElevatedButton.icon(
-                                      onPressed:
-                                          _answerCtrl.text.trim().isEmpty ||
-                                                  _notifier.isCheckingAi ||
-                                                  (_notifier
-                                                          .isSentenceTranslationMode &&
-                                                      _notifier
-                                                          .isGeneratingSentence)
-                                              ? null
-                                              : _submit,
-                                      icon: _notifier.isCheckingAi
-                                          ? const SizedBox(
-                                              width: 16,
-                                              height: 16,
-                                              child: CircularProgressIndicator(
-                                                strokeWidth: 2,
-                                                color: Colors.white,
+                                            // ── Feedback label ───────────────────────────
+                                            if (_notifier.isWrong)
+                                              const Padding(
+                                                padding: EdgeInsets.only(top: 12),
+                                                child: Text(
+                                                  '❌ Wrong — try again!',
+                                                  style: TextStyle(
+                                                    color: AppColors.error,
+                                                    fontWeight: FontWeight.w500,
+                                                  ),
+                                                ),
                                               ),
-                                            )
-                                          : const Icon(
-                                              Icons.check_rounded,
-                                              size: 16,
-                                            ),
-                                      label: Text(
-                                        _notifier.isCheckingAi
-                                            ? 'Checking...'
-                                            : 'Submit',
+                                            if (_notifier.isCorrect)
+                                              const Padding(
+                                                padding: EdgeInsets.only(top: 12),
+                                                child: Text(
+                                                  '✅ Correct!',
+                                                  style: TextStyle(
+                                                    color: AppColors.success,
+                                                    fontWeight: FontWeight.w600,
+                                                  ),
+                                                ),
+                                              ),
+                                            // ── AI Feedback ────────────────────────────
+                                            if (_notifier.aiFeedback != null)
+                                              Padding(
+                                                padding: const EdgeInsets.only(top: 12),
+                                                child: Container(
+                                                  constraints: BoxConstraints(
+                                                    maxHeight: isMobile ? 120 : 200,
+                                                  ),
+                                                  decoration: BoxDecoration(
+                                                    color: AppColors.surfaceElevated,
+                                                    borderRadius: BorderRadius.circular(
+                                                      8,
+                                                    ),
+                                                  ),
+                                                  child: SingleChildScrollView(
+                                                    padding: const EdgeInsets.all(12),
+                                                    child: Text(
+                                                      _notifier.aiFeedback!,
+                                                      style: const TextStyle(
+                                                        fontSize: 14,
+                                                        color: AppColors.textPrimary,
+                                                      ),
+                                                    ),
+                                                  ),
+                                                ),
+                                              ),
+                                          ],
+                                        ),
                                       ),
                                     ),
-                            ],
-                          ),
-                          const SizedBox(height: 8),
-                          const Text(
-                            'Press Enter to submit · Esc to skip',
-                            style: TextStyle(
-                              fontSize: 11,
-                              color: AppColors.textSecondary,
+                                    SizedBox(height: isMobile ? 16 : 28),
+                                    // ── Input ─────────────────────────────────────────
+                                    Row(
+                                      crossAxisAlignment: CrossAxisAlignment.end,
+                                      children: [
+                                        Expanded(
+                                          child: Focus(
+                                            onKeyEvent: (node, event) {
+                                              if (event is KeyDownEvent) {
+                                                if (event.logicalKey ==
+                                                    LogicalKeyboardKey.escape) {
+                                                  _notifier.skip();
+                                                  return KeyEventResult.handled;
+                                                }
+                                                if (event.logicalKey ==
+                                                    LogicalKeyboardKey.enter) {
+                                                  final isShiftPressed =
+                                                      HardwareKeyboard.instance.isShiftPressed;
+                                                  if (!isShiftPressed) {
+                                                    if (_notifier.isCorrect ||
+                                                        ((_notifier.isAiMode ||
+                                                                _notifier
+                                                                    .isSentenceTranslationMode) &&
+                                                            _notifier.hasCheckedAi)) {
+                                                      _next();
+                                                    } else {
+                                                      _submit();
+                                                    }
+                                                    return KeyEventResult.handled;
+                                                  }
+                                                }
+                                              }
+                                              return KeyEventResult.ignored;
+                                            },
+                                            child: TextField(
+                                              controller: _answerCtrl,
+                                              focusNode: _focusNode,
+                                              autofocus: !isMobile,
+                                              maxLines:
+                                                  (_notifier.isAiMode ||
+                                                          _notifier.isSentenceTranslationMode)
+                                                      ? 4
+                                                      : 1,
+                                              minLines:
+                                                  (_notifier.isAiMode ||
+                                                          _notifier.isSentenceTranslationMode)
+                                                      ? 2
+                                                      : 1,
+                                              style: const TextStyle(
+                                                fontSize: 16,
+                                                color: AppColors.textPrimary,
+                                              ),
+                                              decoration: InputDecoration(
+                                                hintText: _notifier.isSentenceTranslationMode
+                                                    ? 'Type your English translation here…'
+                                                    : _notifier.isAiMode
+                                                    ? 'Type your sentence here…'
+                                                    : 'Type the translation here…',
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                        const SizedBox(width: 8),
+                                        // ── Mic button ──────────────────────────────
+                                        _VoiceButton(
+                                          isListening: _isListening,
+                                          isReady: _speechReady,
+                                          onTap: _toggleListening,
+                                        ),
+                                      ],
+                                    ),
+                                    const SizedBox(height: 16),
+                                    // ── Actions ───────────────────────────────────────
+                                    Wrap(
+                                      alignment: WrapAlignment.center,
+                                      spacing: 8,
+                                      runSpacing: 8,
+                                      children: [
+                                        OutlinedButton.icon(
+                                          onPressed: _notifier.skip,
+                                          style: OutlinedButton.styleFrom(
+                                            padding: isMobile
+                                                ? const EdgeInsets.symmetric(
+                                                    horizontal: 12, vertical: 8)
+                                                : null,
+                                            textStyle: isMobile
+                                                ? const TextStyle(fontSize: 13)
+                                                : null,
+                                          ),
+                                          icon: const Icon(Icons.skip_next, size: 16),
+                                          label: const Text('Skip'),
+                                        ),
+                                        OutlinedButton.icon(
+                                          onPressed: _notifier.toggleHint,
+                                          style: OutlinedButton.styleFrom(
+                                            padding: isMobile
+                                                ? const EdgeInsets.symmetric(
+                                                    horizontal: 12, vertical: 8)
+                                                : null,
+                                            textStyle: isMobile
+                                                ? const TextStyle(fontSize: 13)
+                                                : null,
+                                          ),
+                                          icon: Icon(
+                                            _notifier.showHint
+                                                ? Icons.visibility_off_outlined
+                                                : Icons.visibility_outlined,
+                                            size: 16,
+                                          ),
+                                          label: Text(
+                                            _notifier.showHint
+                                                ? 'Hide Hint'
+                                                : 'Show Hint',
+                                          ),
+                                        ),
+                                        (_notifier.isCorrect ||
+                                                ((_notifier.isAiMode ||
+                                                        _notifier
+                                                            .isSentenceTranslationMode) &&
+                                                    _notifier.hasCheckedAi))
+                                            ? ElevatedButton.icon(
+                                                onPressed: _next,
+                                                style: ElevatedButton.styleFrom(
+                                                  padding: isMobile
+                                                      ? const EdgeInsets.symmetric(
+                                                          horizontal: 12, vertical: 8)
+                                                      : null,
+                                                  textStyle: isMobile
+                                                      ? const TextStyle(fontSize: 13)
+                                                      : null,
+                                                ),
+                                                icon: const Icon(
+                                                  Icons.arrow_forward_rounded,
+                                                  size: 16,
+                                                ),
+                                                label: const Text('Next (Enter)'),
+                                              )
+                                            : ElevatedButton.icon(
+                                                onPressed:
+                                                    _answerCtrl.text.trim().isEmpty ||
+                                                            _notifier.isCheckingAi ||
+                                                            (_notifier
+                                                                    .isSentenceTranslationMode &&
+                                                                _notifier
+                                                                    .isGeneratingSentence)
+                                                        ? null
+                                                        : _submit,
+                                                style: ElevatedButton.styleFrom(
+                                                  padding: isMobile
+                                                      ? const EdgeInsets.symmetric(
+                                                          horizontal: 12, vertical: 8)
+                                                      : null,
+                                                  textStyle: isMobile
+                                                      ? const TextStyle(fontSize: 13)
+                                                      : null,
+                                                ),
+                                                icon: _notifier.isCheckingAi
+                                                    ? const SizedBox(
+                                                        width: 16,
+                                                        height: 16,
+                                                        child: CircularProgressIndicator(
+                                                          strokeWidth: 2,
+                                                          color: Colors.white,
+                                                        ),
+                                                      )
+                                                    : const Icon(
+                                                        Icons.check_rounded,
+                                                        size: 16,
+                                                      ),
+                                                label: Text(
+                                                  _notifier.isCheckingAi
+                                                      ? 'Checking...'
+                                                      : 'Submit',
+                                                ),
+                                              ),
+                                      ],
+                                    ),
+                                    if (!isMobile) ...[
+                                      const SizedBox(height: 8),
+                                      const Text(
+                                        'Press Enter to submit · Esc to skip',
+                                        style: TextStyle(
+                                          fontSize: 11,
+                                          color: AppColors.textSecondary,
+                                        ),
+                                      ),
+                                    ],
+                                  ],
+                                ),
+                              ),
                             ),
                           ),
-                        ],
-                      ),
-                    ),
+                        ),
+                      );
+                    },
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         );
       },
