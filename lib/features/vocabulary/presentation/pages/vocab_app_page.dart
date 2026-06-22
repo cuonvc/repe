@@ -245,7 +245,13 @@ class _CollectionTileState extends State<_CollectionTile> {
       onEnter: (_) => setState(() => _hovered = true),
       onExit: (_) => setState(() => _hovered = false),
       child: GestureDetector(
-        onTap: () => widget.notifier.selectCollection(widget.collection),
+        onTap: () {
+          widget.notifier.selectCollection(widget.collection);
+          final scaffold = Scaffold.maybeOf(context);
+          if (scaffold != null && scaffold.isDrawerOpen) {
+            scaffold.closeDrawer();
+          }
+        },
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 150),
           margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
