@@ -511,16 +511,17 @@ class _ListCardState extends State<_ListCard> {
                       existing: widget.list,
                     ),
                   ),
-                  _IconBtn(
-                    icon: Icons.download_outlined,
-                    size: 14,
-                    tooltip: 'Export list',
-                    onTap: () => _showListExportDialog(
-                      context,
-                      widget.notifier,
-                      widget.list,
+                  if (!(Platform.isAndroid || Platform.isIOS))
+                    _IconBtn(
+                      icon: Icons.download_outlined,
+                      size: 14,
+                      tooltip: 'Export list',
+                      onTap: () => _showListExportDialog(
+                        context,
+                        widget.notifier,
+                        widget.list,
+                      ),
                     ),
-                  ),
                   if (widget.list.isCompleted)
                     _IconBtn(
                       icon: Icons.undo_rounded,
@@ -781,17 +782,18 @@ class _ItemsPanelMobileActions extends StatelessWidget {
                 ],
               ),
             ),
-            PopupMenuItem(
-              value: 'export',
-              enabled: items.isNotEmpty,
-              child: const Row(
-                children: [
-                  Icon(Icons.download_outlined, size: 16),
-                  SizedBox(width: 8),
-                  Text('Export List'),
-                ],
+            if (!(Platform.isAndroid || Platform.isIOS))
+              PopupMenuItem(
+                value: 'export',
+                enabled: items.isNotEmpty,
+                child: const Row(
+                  children: [
+                    Icon(Icons.download_outlined, size: 16),
+                    SizedBox(width: 8),
+                    Text('Export List'),
+                  ],
+                ),
               ),
-            ),
             const PopupMenuItem(
               value: 'delete_key',
               child: Row(
@@ -929,19 +931,21 @@ class _ItemsPanelDesktopActions extends StatelessWidget {
           icon: const Icon(Icons.upload_file_outlined, size: 16),
           label: const Text('Import List'),
         ),
-        const SizedBox(width: 8),
-        OutlinedButton.icon(
-          onPressed: items.isEmpty
-              ? null
-              : () => showDialog(
-                  context: context,
-                  barrierDismissible: false,
-                  builder: (_) =>
-                      _ExportDialog(listName: list.name, items: items),
-                ),
-          icon: const Icon(Icons.download_outlined, size: 16),
-          label: const Text('Export List'),
-        ),
+        if (!(Platform.isAndroid || Platform.isIOS)) ...[
+          const SizedBox(width: 8),
+          OutlinedButton.icon(
+            onPressed: items.isEmpty
+                ? null
+                : () => showDialog(
+                    context: context,
+                    barrierDismissible: false,
+                    builder: (_) =>
+                        _ExportDialog(listName: list.name, items: items),
+                  ),
+            icon: const Icon(Icons.download_outlined, size: 16),
+            label: const Text('Export List'),
+          ),
+        ],
         const SizedBox(width: 12),
         Container(
           height: 32,
