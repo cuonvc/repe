@@ -53,6 +53,13 @@ class _RepeApp extends StatelessWidget {
       title: 'Repe',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.darkTheme,
+      builder: (context, child) {
+        return GestureDetector(
+          behavior: HitTestBehavior.translucent,
+          onTap: () => FocusManager.instance.primaryFocus?.unfocus(),
+          child: child,
+        );
+      },
       home: VocabAppScope(
         notifier: notifier,
         child: const VocabAppPage(),

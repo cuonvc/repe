@@ -1476,65 +1476,67 @@ class _FormDialog extends StatelessWidget {
     return Dialog(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 440),
-        child: Padding(
-          padding: const EdgeInsets.all(28),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Align(
-                alignment: Alignment.centerLeft,
-                child: Text(
-                  title,
-                  style: const TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.textPrimary,
-                  ),
-                ),
-              ),
-              const SizedBox(height: 20),
-              ...fields.map(
-                (f) => Padding(
-                  padding: const EdgeInsets.only(bottom: 14),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        f.label,
-                        style: const TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                          color: AppColors.textSecondary,
-                        ),
-                      ),
-                      const SizedBox(height: 6),
-                      TextField(
-                        controller: f.controller,
-                        autofocus: fields.first == f,
-                        style: const TextStyle(color: AppColors.textPrimary),
-                        decoration: InputDecoration(hintText: f.hint),
-                        onSubmitted: (_) => onSave(),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              const SizedBox(height: 8),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.end,
-                children: [
-                  TextButton(
-                    onPressed: () => Navigator.pop(context),
-                    child: const Text(
-                      'Cancel',
-                      style: TextStyle(color: AppColors.textSecondary),
+        child: SingleChildScrollView(
+          child: Padding(
+            padding: const EdgeInsets.all(28),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    title,
+                    style: const TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.textPrimary,
                     ),
                   ),
-                  const SizedBox(width: 12),
-                  ElevatedButton(onPressed: onSave, child: const Text('Save')),
-                ],
-              ),
-            ],
+                ),
+                const SizedBox(height: 20),
+                ...fields.map(
+                  (f) => Padding(
+                    padding: const EdgeInsets.only(bottom: 14),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          f.label,
+                          style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.textSecondary,
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        TextField(
+                          controller: f.controller,
+                          autofocus: fields.first == f,
+                          style: const TextStyle(color: AppColors.textPrimary),
+                          decoration: InputDecoration(hintText: f.hint),
+                          onSubmitted: (_) => onSave(),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    TextButton(
+                      onPressed: () => Navigator.pop(context),
+                      child: const Text(
+                        'Cancel',
+                        style: TextStyle(color: AppColors.textSecondary),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    ElevatedButton(onPressed: onSave, child: const Text('Save')),
+                  ],
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -1578,6 +1580,7 @@ class _ImportDialogState extends State<_ImportDialog> {
   final _itemSepCtrl = TextEditingController(text: r'\n');
   final _kvSepCtrl = TextEditingController(text: ' - ');
   bool _isSaving = false;
+  int _activeTab = 0;
 
   /// Resolve the item-separator string into the actual separator.
   /// Supports the literal token \n for newline.
@@ -1647,329 +1650,437 @@ class _ImportDialogState extends State<_ImportDialog> {
         .where((p) => p.$1.isNotEmpty && p.$2.isNotEmpty)
         .length;
     final invalidCount = pairs.where((p) => p.$2.isEmpty).length;
+    final isMobile = MediaQuery.sizeOf(context).width < 600;
+
+    final dialogContent = Padding(
+      padding: EdgeInsets.all(isMobile ? 16 : 28),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          // ── Title ──────────────────────────────────────────────────────
+          Row(
+            children: [
+              const Icon(
+                Icons.upload_file_outlined,
+                color: AppColors.accentLight,
+                size: 20,
+              ),
+              const SizedBox(width: 10),
+              const Expanded(
+                child: Text(
+                  'Import Vocabulary List',
+                  style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.textPrimary,
+                  ),
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              IconButton(
+                icon: const Icon(
+                  Icons.close,
+                  size: 18,
+                  color: AppColors.textSecondary,
+                ),
+                onPressed: () => Navigator.pop(context),
+                tooltip: 'Cancel',
+              ),
+            ],
+          ),
+          const SizedBox(height: 20),
+          // ── Split rules ────────────────────────────────────────────────
+          if (isMobile) ...[
+            _RuleField(
+              label: 'Item separator',
+              hint: r'\n  or  ,  or  ;',
+              controller: _itemSepCtrl,
+              onChanged: (_) => setState(() {}),
+            ),
+            const SizedBox(height: 12),
+            _RuleField(
+              label: 'Key-Value separator',
+              hint: r' -  or  :  or  =',
+              controller: _kvSepCtrl,
+              onChanged: (_) => setState(() {}),
+            ),
+          ] else
+            Row(
+              children: [
+                Expanded(
+                  child: _RuleField(
+                    label: 'Item separator',
+                    hint: r'\n  or  ,  or  ;',
+                    controller: _itemSepCtrl,
+                    onChanged: (_) => setState(() {}),
+                  ),
+                ),
+                const SizedBox(width: 16),
+                Expanded(
+                  child: _RuleField(
+                    label: 'Key-Value separator',
+                    hint: r' -  or  :  or  =',
+                    controller: _kvSepCtrl,
+                    onChanged: (_) => setState(() {}),
+                  ),
+                ),
+              ],
+            ),
+          const SizedBox(height: 16),
+          // ── Tabs for Mobile / Side-by-side for Desktop ─────────────────
+          if (isMobile) ...[
+            Container(
+              padding: const EdgeInsets.all(4),
+              decoration: BoxDecoration(
+                color: AppColors.surface,
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: AppColors.border),
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: GestureDetector(
+                      onTap: () => setState(() => _activeTab = 0),
+                      child: Container(
+                        alignment: Alignment.center,
+                        padding: const EdgeInsets.symmetric(vertical: 8),
+                        decoration: BoxDecoration(
+                          color: _activeTab == 0
+                              ? AppColors.accentLight.withOpacity(0.15)
+                              : Colors.transparent,
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Text(
+                          'Paste Text',
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.bold,
+                            color: _activeTab == 0
+                                ? AppColors.accentLight
+                                : AppColors.textSecondary,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                  Expanded(
+                    child: GestureDetector(
+                      onTap: () => setState(() => _activeTab = 1),
+                      child: Container(
+                        alignment: Alignment.center,
+                        padding: const EdgeInsets.symmetric(vertical: 8),
+                        decoration: BoxDecoration(
+                          color: _activeTab == 1
+                              ? AppColors.accentLight.withOpacity(0.15)
+                              : Colors.transparent,
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Text(
+                          'Preview (${pairs.length})',
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.bold,
+                            color: _activeTab == 1
+                                ? AppColors.accentLight
+                                : AppColors.textSecondary,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 12),
+          ],
+          isMobile
+              ? SizedBox(
+                  height: 220,
+                  child: _activeTab == 0
+                      ? _buildPasteArea()
+                      : _buildPreviewArea(pairs, validCount, invalidCount),
+                )
+              : Expanded(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(child: _buildPasteArea()),
+                      const SizedBox(width: 16),
+                      Expanded(
+                        child: _buildPreviewArea(
+                          pairs,
+                          validCount,
+                          invalidCount,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+          const SizedBox(height: 20),
+          // ── Footer actions ─────────────────────────────────────────────
+          Row(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              TextButton(
+                onPressed: _isSaving ? null : () => Navigator.pop(context),
+                child: const Text(
+                  'Cancel',
+                  style: TextStyle(color: AppColors.textSecondary),
+                ),
+              ),
+              const SizedBox(width: 12),
+              ElevatedButton.icon(
+                onPressed: (_isSaving || validCount == 0) ? null : _save,
+                icon: _isSaving
+                    ? const SizedBox(
+                        width: 14,
+                        height: 14,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Colors.white,
+                        ),
+                      )
+                    : const Icon(Icons.save_outlined, size: 16),
+                label: Text(
+                  _isSaving
+                      ? 'Saving…'
+                      : 'Import $validCount item${validCount == 1 ? '' : 's'}',
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
 
     return Dialog(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 860, maxHeight: 680),
-        child: Padding(
-          padding: const EdgeInsets.all(28),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // ── Title ──────────────────────────────────────────────────────
-              Row(
-                children: [
-                  const Icon(
-                    Icons.upload_file_outlined,
-                    color: AppColors.accentLight,
-                    size: 20,
-                  ),
-                  const SizedBox(width: 10),
-                  const Text(
-                    'Import Vocabulary List',
-                    style: TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.textPrimary,
-                    ),
-                  ),
-                  const Spacer(),
-                  IconButton(
-                    icon: const Icon(
-                      Icons.close,
-                      size: 18,
-                      color: AppColors.textSecondary,
-                    ),
-                    onPressed: () => Navigator.pop(context),
-                    tooltip: 'Cancel',
-                  ),
-                ],
+        child: isMobile
+            ? SingleChildScrollView(child: dialogContent)
+            : dialogContent,
+      ),
+    );
+  }
+
+  Widget _buildPasteArea() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            const Text(
+              'Paste text',
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: AppColors.textSecondary,
               ),
-              const SizedBox(height: 20),
-              // ── Split rules ────────────────────────────────────────────────
-              Row(
-                children: [
-                  Expanded(
-                    child: _RuleField(
-                      label: 'Item separator',
-                      hint: r'\n  or  ,  or  ;',
-                      controller: _itemSepCtrl,
-                      onChanged: (_) => setState(() {}),
-                    ),
-                  ),
-                  const SizedBox(width: 16),
-                  Expanded(
-                    child: _RuleField(
-                      label: 'Key-Value separator',
-                      hint: r' -  or  :  or  =',
-                      controller: _kvSepCtrl,
-                      onChanged: (_) => setState(() {}),
-                    ),
-                  ),
-                ],
+            ),
+            const Spacer(),
+            TextButton.icon(
+              onPressed: _openFile,
+              icon: const Icon(
+                Icons.folder_open_outlined,
+                size: 14,
               ),
-              const SizedBox(height: 16),
-              // ── Main content (paste + preview side-by-side) ────────────────
-              Expanded(
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+              label: const Text(
+                'Open file',
+                style: TextStyle(fontSize: 12),
+              ),
+              style: TextButton.styleFrom(
+                foregroundColor: AppColors.accentLight,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 8,
+                  vertical: 4,
+                ),
+                visualDensity: VisualDensity.compact,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 6),
+        Expanded(
+          child: TextField(
+            controller: _textCtrl,
+            maxLines: null,
+            expands: true,
+            style: const TextStyle(
+              fontSize: 13,
+              color: AppColors.textPrimary,
+            ),
+            decoration: const InputDecoration(
+              hintText:
+                  'Hello - Xin Chào\nGoodbye - Tạm biệt\nThank you - Cảm ơn',
+              alignLabelWithHint: true,
+            ),
+            onChanged: (_) => setState(() {}),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildPreviewArea(
+    List<(String, String)> pairs,
+    int validCount,
+    int invalidCount,
+  ) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            const Text(
+              'Preview',
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: AppColors.textSecondary,
+              ),
+            ),
+            const Spacer(),
+            if (pairs.isNotEmpty)
+              Flexible(
+                child: Wrap(
+                  spacing: 6,
+                  runSpacing: 4,
+                  alignment: WrapAlignment.end,
                   children: [
-                    // Paste area
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              const Text(
-                                'Paste text',
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w600,
-                                  color: AppColors.textSecondary,
-                                ),
-                              ),
-                              const Spacer(),
-                              TextButton.icon(
-                                onPressed: _openFile,
-                                icon: const Icon(
-                                  Icons.folder_open_outlined,
-                                  size: 14,
-                                ),
-                                label: const Text(
-                                  'Open file',
-                                  style: TextStyle(fontSize: 12),
-                                ),
-                                style: TextButton.styleFrom(
-                                  foregroundColor: AppColors.accentLight,
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 8,
-                                    vertical: 4,
-                                  ),
-                                  visualDensity: VisualDensity.compact,
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 6),
-                          Expanded(
-                            child: TextField(
-                              controller: _textCtrl,
-                              maxLines: null,
-                              expands: true,
-                              style: const TextStyle(
-                                fontSize: 13,
-                                color: AppColors.textPrimary,
-                              ),
-                              decoration: const InputDecoration(
-                                hintText:
-                                    'Hello - Xin Chào\nGoodbye - Tạm biệt\nThank you - Cảm ơn',
-                                alignLabelWithHint: true,
-                              ),
-                              onChanged: (_) => setState(() {}),
-                            ),
-                          ),
-                        ],
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 2,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppColors.success.withValues(
+                          alpha: 0.15,
+                        ),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Text(
+                        '$validCount valid',
+                        style: const TextStyle(
+                          fontSize: 11,
+                          color: AppColors.success,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                     ),
-                    const SizedBox(width: 16),
-                    // Preview area
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              const Text(
-                                'Preview',
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w600,
-                                  color: AppColors.textSecondary,
-                                ),
-                              ),
-                              const Spacer(),
-                              if (pairs.isNotEmpty) ...[
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 8,
-                                    vertical: 2,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: AppColors.success.withValues(
-                                      alpha: 0.15,
-                                    ),
-                                    borderRadius: BorderRadius.circular(12),
-                                  ),
-                                  child: Text(
-                                    '$validCount valid',
-                                    style: const TextStyle(
-                                      fontSize: 11,
-                                      color: AppColors.success,
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                  ),
-                                ),
-                                if (invalidCount > 0) ...[
-                                  const SizedBox(width: 6),
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 8,
-                                      vertical: 2,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: AppColors.error.withValues(
-                                        alpha: 0.15,
-                                      ),
-                                      borderRadius: BorderRadius.circular(12),
-                                    ),
-                                    child: Text(
-                                      '$invalidCount missing value',
-                                      style: const TextStyle(
-                                        fontSize: 11,
-                                        color: AppColors.error,
-                                        fontWeight: FontWeight.w600,
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ],
-                            ],
+                    if (invalidCount > 0)
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 2,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppColors.error.withValues(
+                            alpha: 0.15,
                           ),
-                          const SizedBox(height: 6),
-                          Expanded(
-                            child: Container(
-                              decoration: BoxDecoration(
-                                color: AppColors.surface,
-                                borderRadius: BorderRadius.circular(10),
-                                border: Border.all(color: AppColors.border),
-                              ),
-                              child: pairs.isEmpty
-                                  ? const Center(
-                                      child: Text(
-                                        'Parsed items will appear here.',
-                                        style: TextStyle(
-                                          fontSize: 13,
-                                          color: AppColors.textSecondary,
-                                        ),
-                                      ),
-                                    )
-                                  : ListView.separated(
-                                      padding: const EdgeInsets.all(8),
-                                      itemCount: pairs.length,
-                                      separatorBuilder: (_, __) =>
-                                          const Divider(height: 1),
-                                      itemBuilder: (_, i) {
-                                        final (key, value) = pairs[i];
-                                        final isInvalid = value.isEmpty;
-                                        return Padding(
-                                          padding: const EdgeInsets.symmetric(
-                                            horizontal: 10,
-                                            vertical: 8,
-                                          ),
-                                          child: Row(
-                                            children: [
-                                              Icon(
-                                                isInvalid
-                                                    ? Icons
-                                                          .warning_amber_rounded
-                                                    : Icons
-                                                          .check_circle_outline,
-                                                size: 14,
-                                                color: isInvalid
-                                                    ? AppColors.error
-                                                    : AppColors.success,
-                                              ),
-                                              const SizedBox(width: 8),
-                                              Expanded(
-                                                child: Text(
-                                                  key,
-                                                  style: TextStyle(
-                                                    fontSize: 13,
-                                                    fontWeight: FontWeight.w500,
-                                                    color: isInvalid
-                                                        ? AppColors.error
-                                                        : AppColors.textPrimary,
-                                                  ),
-                                                ),
-                                              ),
-                                              if (!isInvalid) ...[
-                                                const Icon(
-                                                  Icons.arrow_forward,
-                                                  size: 12,
-                                                  color:
-                                                      AppColors.textSecondary,
-                                                ),
-                                                const SizedBox(width: 8),
-                                                Expanded(
-                                                  child: Text(
-                                                    value,
-                                                    style: const TextStyle(
-                                                      fontSize: 13,
-                                                      color: AppColors
-                                                          .textSecondary,
-                                                    ),
-                                                  ),
-                                                ),
-                                              ] else
-                                                const Text(
-                                                  'no value',
-                                                  style: TextStyle(
-                                                    fontSize: 11,
-                                                    color: AppColors.error,
-                                                    fontStyle: FontStyle.italic,
-                                                  ),
-                                                ),
-                                            ],
-                                          ),
-                                        );
-                                      },
-                                    ),
-                            ),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Text(
+                          '$invalidCount missing value',
+                          style: const TextStyle(
+                            fontSize: 11,
+                            color: AppColors.error,
+                            fontWeight: FontWeight.w600,
                           ),
-                        ],
+                        ),
                       ),
-                    ),
                   ],
                 ),
               ),
-              const SizedBox(height: 20),
-              // ── Footer actions ─────────────────────────────────────────────
-              Row(
-                mainAxisAlignment: MainAxisAlignment.end,
-                children: [
-                  TextButton(
-                    onPressed: _isSaving ? null : () => Navigator.pop(context),
-                    child: const Text(
-                      'Cancel',
-                      style: TextStyle(color: AppColors.textSecondary),
+          ],
+        ),
+        const SizedBox(height: 6),
+        Expanded(
+          child: Container(
+            decoration: BoxDecoration(
+              color: AppColors.surface,
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: AppColors.border),
+            ),
+            child: pairs.isEmpty
+                ? const Center(
+                    child: Text(
+                      'Parsed items will appear here.',
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: AppColors.textSecondary,
+                      ),
                     ),
-                  ),
-                  const SizedBox(width: 12),
-                  ElevatedButton.icon(
-                    onPressed: (_isSaving || validCount == 0) ? null : _save,
-                    icon: _isSaving
-                        ? const SizedBox(
-                            width: 14,
-                            height: 14,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              color: Colors.white,
+                  )
+                : ListView.separated(
+                    padding: const EdgeInsets.all(8),
+                    itemCount: pairs.length,
+                    separatorBuilder: (_, __) => const Divider(height: 1),
+                    itemBuilder: (_, i) {
+                      final (key, value) = pairs[i];
+                      final isInvalid = value.isEmpty;
+                      return Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 8,
+                        ),
+                        child: Row(
+                          children: [
+                            Icon(
+                              isInvalid
+                                  ? Icons.warning_amber_rounded
+                                  : Icons.check_circle_outline,
+                              size: 14,
+                              color: isInvalid
+                                  ? AppColors.error
+                                  : AppColors.success,
                             ),
-                          )
-                        : const Icon(Icons.save_outlined, size: 16),
-                    label: Text(
-                      _isSaving
-                          ? 'Saving…'
-                          : 'Import $validCount item${validCount == 1 ? '' : 's'}',
-                    ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                key,
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w500,
+                                  color: isInvalid
+                                      ? AppColors.error
+                                      : AppColors.textPrimary,
+                                ),
+                              ),
+                            ),
+                            if (!isInvalid) ...[
+                              const Icon(
+                                Icons.arrow_forward,
+                                size: 12,
+                                color: AppColors.textSecondary,
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  value,
+                                  style: const TextStyle(
+                                    fontSize: 13,
+                                    color: AppColors.textSecondary,
+                                  ),
+                                ),
+                              ),
+                            ] else
+                              const Text(
+                                'no value',
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  color: AppColors.error,
+                                  fontStyle: FontStyle.italic,
+                                ),
+                              ),
+                          ],
+                        ),
+                      );
+                    },
                   ),
-                ],
-              ),
-            ],
           ),
         ),
-      ),
+      ],
     );
   }
 }
@@ -2124,141 +2235,170 @@ class _ExportDialogState extends State<_ExportDialog> {
   @override
   Widget build(BuildContext context) {
     final preview = _exportString;
-    return Dialog(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 600, maxHeight: 520),
-        child: Padding(
-          padding: const EdgeInsets.all(28),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+    final isMobile = MediaQuery.sizeOf(context).width < 600;
+
+    final dialogContent = Padding(
+      padding: EdgeInsets.all(isMobile ? 16 : 28),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          // ── Title ──────────────────────────────────────────────────────
+          Row(
             children: [
-              // ── Title ──────────────────────────────────────────────────────
-              Row(
-                children: [
-                  const Icon(
-                    Icons.download_outlined,
-                    color: AppColors.accentLight,
-                    size: 20,
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Text(
-                      'Export "${widget.listName}"',
-                      style: const TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.textPrimary,
-                      ),
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                  Text(
-                    '${widget.items.length} items',
-                    style: const TextStyle(
-                      fontSize: 12,
-                      color: AppColors.textSecondary,
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  IconButton(
-                    icon: const Icon(
-                      Icons.close,
-                      size: 18,
-                      color: AppColors.textSecondary,
-                    ),
-                    onPressed: () => Navigator.pop(context),
-                    tooltip: 'Cancel',
-                  ),
-                ],
+              const Icon(
+                Icons.download_outlined,
+                color: AppColors.accentLight,
+                size: 20,
               ),
-              const SizedBox(height: 20),
-              // ── Format rules ───────────────────────────────────────────────
-              Row(
-                children: [
-                  Expanded(
-                    child: _RuleField(
-                      label: 'Item separator',
-                      hint: r'\n  or  ,  or  ;',
-                      controller: _itemSepCtrl,
-                      onChanged: (_) => setState(() {}),
-                    ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  'Export "${widget.listName}"',
+                  style: const TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.textPrimary,
                   ),
-                  const SizedBox(width: 16),
-                  Expanded(
-                    child: _RuleField(
-                      label: 'Key-Value separator',
-                      hint: r' -  or  :  or  =',
-                      controller: _kvSepCtrl,
-                      onChanged: (_) => setState(() {}),
-                    ),
-                  ),
-                ],
+                  overflow: TextOverflow.ellipsis,
+                ),
               ),
-              const SizedBox(height: 16),
-              // ── Preview ────────────────────────────────────────────────────
-              const Text(
-                'Preview',
-                style: TextStyle(
+              Text(
+                '${widget.items.length} items',
+                style: const TextStyle(
                   fontSize: 12,
-                  fontWeight: FontWeight.w600,
                   color: AppColors.textSecondary,
                 ),
               ),
-              const SizedBox(height: 6),
-              Expanded(
-                child: Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: AppColors.surface,
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: AppColors.border),
-                  ),
-                  child: SingleChildScrollView(
-                    child: Text(
-                      preview,
-                      style: const TextStyle(
-                        fontSize: 13,
-                        color: AppColors.textPrimary,
-                        fontFamily: 'monospace',
-                        height: 1.6,
-                      ),
-                    ),
-                  ),
+              const SizedBox(width: 8),
+              IconButton(
+                icon: const Icon(
+                  Icons.close,
+                  size: 18,
+                  color: AppColors.textSecondary,
                 ),
-              ),
-              const SizedBox(height: 20),
-              // ── Footer ─────────────────────────────────────────────────────
-              Row(
-                mainAxisAlignment: MainAxisAlignment.end,
-                children: [
-                  TextButton(
-                    onPressed: _isExporting
-                        ? null
-                        : () => Navigator.pop(context),
-                    child: const Text(
-                      'Cancel',
-                      style: TextStyle(color: AppColors.textSecondary),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  ElevatedButton.icon(
-                    onPressed: _isExporting ? null : _export,
-                    icon: _isExporting
-                        ? const SizedBox(
-                            width: 14,
-                            height: 14,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              color: Colors.white,
-                            ),
-                          )
-                        : const Icon(Icons.download_rounded, size: 16),
-                    label: Text(_isExporting ? 'Exporting…' : 'Export to .txt'),
-                  ),
-                ],
+                onPressed: () => Navigator.pop(context),
+                tooltip: 'Cancel',
               ),
             ],
+          ),
+          const SizedBox(height: 20),
+          // ── Format rules ───────────────────────────────────────────────
+          if (isMobile) ...[
+            _RuleField(
+              label: 'Item separator',
+              hint: r'\n  or  ,  or  ;',
+              controller: _itemSepCtrl,
+              onChanged: (_) => setState(() {}),
+            ),
+            const SizedBox(height: 12),
+            _RuleField(
+              label: 'Key-Value separator',
+              hint: r' -  or  :  or  =',
+              controller: _kvSepCtrl,
+              onChanged: (_) => setState(() {}),
+            ),
+          ] else
+            Row(
+              children: [
+                Expanded(
+                  child: _RuleField(
+                    label: 'Item separator',
+                    hint: r'\n  or  ,  or  ;',
+                    controller: _itemSepCtrl,
+                    onChanged: (_) => setState(() {}),
+                  ),
+                ),
+                const SizedBox(width: 16),
+                Expanded(
+                  child: _RuleField(
+                    label: 'Key-Value separator',
+                    hint: r' -  or  :  or  =',
+                    controller: _kvSepCtrl,
+                    onChanged: (_) => setState(() {}),
+                  ),
+                ),
+              ],
+            ),
+          const SizedBox(height: 16),
+          // ── Preview ────────────────────────────────────────────────────
+          const Text(
+            'Preview',
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              color: AppColors.textSecondary,
+            ),
+          ),
+          const SizedBox(height: 6),
+          isMobile
+              ? SizedBox(
+                  height: 180,
+                  child: _buildPreviewContent(preview),
+                )
+              : Expanded(
+                  child: _buildPreviewContent(preview),
+                ),
+          const SizedBox(height: 20),
+          // ── Footer ─────────────────────────────────────────────────────
+          Row(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              TextButton(
+                onPressed: _isExporting ? null : () => Navigator.pop(context),
+                child: const Text(
+                  'Cancel',
+                  style: TextStyle(color: AppColors.textSecondary),
+                ),
+              ),
+              const SizedBox(width: 12),
+              ElevatedButton.icon(
+                onPressed: _isExporting ? null : _export,
+                icon: _isExporting
+                    ? const SizedBox(
+                        width: 14,
+                        height: 14,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Colors.white,
+                        ),
+                      )
+                    : const Icon(Icons.download_rounded, size: 16),
+                label: Text(_isExporting ? 'Exporting…' : 'Export to .txt'),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+
+    return Dialog(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 600, maxHeight: 520),
+        child: isMobile
+            ? SingleChildScrollView(child: dialogContent)
+            : dialogContent,
+      ),
+    );
+  }
+
+  Widget _buildPreviewContent(String preview) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: SingleChildScrollView(
+        child: Text(
+          preview,
+          style: const TextStyle(
+            fontSize: 13,
+            color: AppColors.textPrimary,
+            fontFamily: 'monospace',
+            height: 1.6,
           ),
         ),
       ),
