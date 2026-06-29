@@ -33,6 +33,9 @@ class _PracticePageState extends State<PracticePage>
   final _speech = SpeechToText();
   bool _speechReady = false;
   bool _isListening = false;
+  bool _hasSubmitted = false;
+  String _sessionAccumulatedText = '';
+  String _lastRecognizedWords = '';
   String? _englishLocaleId;
   String? _vietnameseLocaleId;
 
@@ -59,8 +62,25 @@ class _PracticePageState extends State<PracticePage>
     // Init speech recognition
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       final ready = await _speech.initialize(
-        onError: (e) => print('[STT] error: ${e.errorMsg} (permanent: ${e.permanent})'),
-        onStatus: (s) => print('[STT] status: $s'),
+        onError: (e) {
+          print('[STT] error: ${e.errorMsg} (permanent: ${e.permanent})');
+          if (mounted) {
+            setState(() => _isListening = false);
+          }
+        },
+        onStatus: (s) {
+          print('[STT] status: $s');
+          if (mounted) {
+            setState(() {
+              if (s == 'listening') {
+                _isListening = true;
+              } else if (s == 'notListening' || s == 'done') {
+                _isListening = false;
+                _focusNode.requestFocus();
+              }
+            });
+          }
+        },
         debugLogging: true,
       );
       print('[STT] initialize() returned: $ready');
@@ -93,6 +113,7 @@ class _PracticePageState extends State<PracticePage>
   }
 
   void _onAnswerChanged() {
+    _hasSubmitted = false;
     if ((_notifier.isAiMode || _notifier.isSentenceTranslationMode) &&
         _notifier.hasCheckedAi &&
         _answerCtrl.text.isNotEmpty) {
@@ -126,12 +147,16 @@ class _PracticePageState extends State<PracticePage>
     if (!_speechReady) return;
     if (_isListening) {
       await _speech.stop();
-      setState(() => _isListening = false);
       return;
     }
 
-    _answerCtrl.clear();
-    setState(() => _isListening = true);
+    _sessionAccumulatedText = '';
+    _lastRecognizedWords = '';
+    final originalText = _hasSubmitted ? '' : _answerCtrl.text.trim();
+    if (_hasSubmitted) {
+      _answerCtrl.clear();
+      _hasSubmitted = false;
+    }
 
     // Cancel any lingering sessions to prevent old buffers/results from leaking
     await _speech.cancel();
@@ -144,14 +169,32 @@ class _PracticePageState extends State<PracticePage>
       onResult: (result) {
         if (!mounted) return;
         setState(() {
-          final words = result.recognizedWords;
-          _answerCtrl.text = words;
-          _answerCtrl.selection =
-              TextSelection.collapsed(offset: words.length);
+          final words = result.recognizedWords.trim();
+          
+          _handleSpeechResult(words);
+          
           if (result.finalResult) {
-            _isListening = false;
-            _focusNode.requestFocus();
+            final last = _lastRecognizedWords.trim();
+            if (last.isNotEmpty) {
+              if (_sessionAccumulatedText.isEmpty) {
+                _sessionAccumulatedText = last;
+              } else {
+                _sessionAccumulatedText = '$_sessionAccumulatedText $last';
+              }
+            }
+            _lastRecognizedWords = '';
           }
+          
+          List<String> parts = [];
+          if (originalText.isNotEmpty) parts.add(originalText);
+          if (_sessionAccumulatedText.isNotEmpty) parts.add(_sessionAccumulatedText);
+          
+          final activeWords = _lastRecognizedWords.trim();
+          if (activeWords.isNotEmpty) parts.add(activeWords);
+          
+          _answerCtrl.text = parts.join(' ');
+          _answerCtrl.selection =
+              TextSelection.collapsed(offset: _answerCtrl.text.length);
         });
       },
       listenOptions: SpeechListenOptions(
@@ -164,11 +207,56 @@ class _PracticePageState extends State<PracticePage>
     );
   }
 
+  void _handleSpeechResult(String currentWords) {
+    final last = _lastRecognizedWords.trim();
+    final current = currentWords.trim();
+    
+    if (last.isEmpty) {
+      _lastRecognizedWords = current;
+      return;
+    }
+    
+    if (current.isEmpty) {
+      return;
+    }
+    
+    final lastParts = last.split(' ').where((w) => w.isNotEmpty).toList();
+    final currentParts = current.split(' ').where((w) => w.isNotEmpty).toList();
+    
+    int matchingCount = 0;
+    while (matchingCount < lastParts.length && 
+           matchingCount < currentParts.length && 
+           lastParts[matchingCount].toLowerCase() == currentParts[matchingCount].toLowerCase()) {
+      matchingCount++;
+    }
+    
+    bool isContinuationOrCorrection = false;
+    if (matchingCount == lastParts.length) {
+      isContinuationOrCorrection = true;
+    } else if (matchingCount > 0) {
+      double matchRatio = matchingCount / lastParts.length;
+      if (matchRatio >= 0.5) {
+        isContinuationOrCorrection = true;
+      }
+    }
+    
+    if (!isContinuationOrCorrection) {
+      if (_sessionAccumulatedText.isEmpty) {
+        _sessionAccumulatedText = last;
+      } else {
+        _sessionAccumulatedText = '$_sessionAccumulatedText $last';
+      }
+    }
+    
+    _lastRecognizedWords = current;
+  }
+
   Future<void> _submit() async {
     final text = _answerCtrl.text;
     if (text.trim().isEmpty) return;
     if (_notifier.isCheckingAi) return;
 
+    _hasSubmitted = true;
     await _notifier.submit(text);
     if (mounted) {
       WidgetsBinding.instance.addPostFrameCallback(
@@ -180,6 +268,16 @@ class _PracticePageState extends State<PracticePage>
   void _next() {
     _answerCtrl.clear();
     _notifier.next();
+    _hasSubmitted = false;
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => _focusNode.requestFocus(),
+    );
+  }
+
+  void _skip() {
+    _answerCtrl.clear();
+    _notifier.skip();
+    _hasSubmitted = false;
     WidgetsBinding.instance.addPostFrameCallback(
       (_) => _focusNode.requestFocus(),
     );
@@ -514,7 +612,7 @@ class _PracticePageState extends State<PracticePage>
                                               if (event is KeyDownEvent) {
                                                 if (event.logicalKey ==
                                                     LogicalKeyboardKey.escape) {
-                                                  _notifier.skip();
+                                                  _skip();
                                                   return KeyEventResult.handled;
                                                 }
                                                 if (event.logicalKey ==
@@ -582,7 +680,7 @@ class _PracticePageState extends State<PracticePage>
                                       runSpacing: 8,
                                       children: [
                                         OutlinedButton.icon(
-                                          onPressed: _notifier.skip,
+                                          onPressed: _skip,
                                           style: OutlinedButton.styleFrom(
                                             padding: isMobile
                                                 ? const EdgeInsets.symmetric(
