@@ -204,20 +204,18 @@ class PracticeNotifier extends ChangeNotifier {
     } else {
       final targetValue = isSwapped ? current.item.key : current.item.value;
 
-      final valueWords = targetValue
-          .split(',')
-          .map((w) => w.trim().toLowerCase())
-          .where((w) => w.isNotEmpty)
-          .toSet();
-      final answerWords = answer
-          .split(',')
-          .map((w) => w.trim().toLowerCase())
+      List<String> extractWords(String text) => text
+          .toLowerCase()
+          .replaceAll(RegExp(r'[\p{P}\p{S}]+', unicode: true), ' ')
+          .split(RegExp(r'\s+'))
           .where((w) => w.isNotEmpty)
           .toList();
 
+      final valueWords = extractWords(targetValue);
+      final answerWords = extractWords(answer);
+
       correct =
-          answerWords.isNotEmpty &&
-          answerWords.every((w) => valueWords.contains(w));
+          answerWords.isNotEmpty && listEquals(valueWords, answerWords);
     }
 
     if (correct) {
