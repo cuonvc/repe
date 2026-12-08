@@ -32,8 +32,10 @@ class _PracticePageState extends State<PracticePage>
   // Voice input
   final _speech = SpeechToText();
   bool _speechReady = false;
+  bool _isInitializingSpeech = false;
   bool _isListening = false;
   bool _hasSubmitted = false;
+  String? _speechError;
   String _sessionAccumulatedText = '';
   String _lastRecognizedWords = '';
   String? _englishLocaleId;
@@ -60,20 +62,46 @@ class _PracticePageState extends State<PracticePage>
     _answerCtrl.addListener(_onAnswerChanged);
 
     // Init speech recognition
-    WidgetsBinding.instance.addPostFrameCallback((_) async {
-      final ready = await _speech.initialize(
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _initSpeech();
+    });
+
+    // For sentence translation mode, generate the first sentence
+    if (widget.initialPracticeMode == PracticeMode.sentenceTranslation) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _notifier.loadVietnameseSentence();
+      });
+    }
+  }
+
+  Future<bool> _initSpeech() async {
+    if (_isInitializingSpeech) return _speechReady;
+    if (mounted) {
+      setState(() {
+        _isInitializingSpeech = true;
+        _speechError = null;
+      });
+    }
+
+    bool ready = false;
+    try {
+      ready = await _speech.initialize(
         onError: (e) {
-          print('[STT] error: ${e.errorMsg} (permanent: ${e.permanent})');
+          debugPrint('[STT] error: ${e.errorMsg} (permanent: ${e.permanent})');
           if (mounted) {
-            setState(() => _isListening = false);
+            setState(() {
+              _isListening = false;
+              _speechError = 'Voice error: ${e.errorMsg}';
+            });
           }
         },
         onStatus: (s) {
-          print('[STT] status: $s');
+          debugPrint('[STT] status: $s');
           if (mounted) {
             setState(() {
               if (s == 'listening') {
                 _isListening = true;
+                _speechError = null;
               } else if (s == 'notListening' || s == 'done') {
                 _isListening = false;
                 _focusNode.requestFocus();
@@ -83,33 +111,44 @@ class _PracticePageState extends State<PracticePage>
         },
         debugLogging: true,
       );
-      print('[STT] initialize() returned: $ready');
+      debugPrint('[STT] initialize() returned: $ready');
+
       if (ready) {
         try {
           final locales = await _speech.locales();
           for (final loc in locales) {
-            print('[STT] found locale: ${loc.localeId} (${loc.name})');
-            if (loc.localeId.toLowerCase().startsWith('en') && _englishLocaleId == null) {
+            debugPrint('[STT] found locale: ${loc.localeId} (${loc.name})');
+            if (loc.localeId.toLowerCase().startsWith('en') &&
+                _englishLocaleId == null) {
               _englishLocaleId = loc.localeId;
-            } else if (loc.localeId.toLowerCase().startsWith('vi') && _vietnameseLocaleId == null) {
+            } else if (loc.localeId.toLowerCase().startsWith('vi') &&
+                _vietnameseLocaleId == null) {
               _vietnameseLocaleId = loc.localeId;
             }
           }
-          print('[STT] Selected English Locale: $_englishLocaleId');
-          print('[STT] Selected Vietnamese Locale: $_vietnameseLocaleId');
+          debugPrint('[STT] Selected English Locale: $_englishLocaleId');
+          debugPrint('[STT] Selected Vietnamese Locale: $_vietnameseLocaleId');
         } catch (e) {
-          print('[STT] error fetching locales: $e');
+          debugPrint('[STT] error fetching locales: $e');
         }
       }
-      if (mounted) setState(() => _speechReady = ready);
-    });
+    } catch (e) {
+      debugPrint('[STT] initialize() exception: $e');
+      ready = false;
+      if (mounted) {
+        setState(() {
+          _speechError = 'Voice init failed: $e';
+        });
+      }
+    }
 
-    // For sentence translation mode, generate the first sentence
-    if (widget.initialPracticeMode == PracticeMode.sentenceTranslation) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        _notifier.loadVietnameseSentence();
+    if (mounted) {
+      setState(() {
+        _speechReady = ready;
+        _isInitializingSpeech = false;
       });
     }
+    return ready;
   }
 
   void _onAnswerChanged() {
@@ -144,9 +183,30 @@ class _PracticePageState extends State<PracticePage>
   }
 
   Future<void> _toggleListening() async {
-    if (!_speechReady) return;
+    if (_isInitializingSpeech) return;
+
+    if (!_speechReady) {
+      final ready = await _initSpeech();
+      if (!ready) {
+        if (mounted) {
+          setState(() {
+            _speechError ??=
+                'Speech recognition unavailable. Check Windows microphone & Speech settings.';
+          });
+        }
+        return;
+      }
+    }
+
     if (_isListening) {
-      await _speech.stop();
+      try {
+        await _speech.stop();
+      } catch (e) {
+        debugPrint('[STT] stop() exception: $e');
+      }
+      if (mounted) {
+        setState(() => _isListening = false);
+      }
       return;
     }
 
@@ -158,53 +218,83 @@ class _PracticePageState extends State<PracticePage>
       _hasSubmitted = false;
     }
 
-    // Cancel any lingering sessions to prevent old buffers/results from leaking
-    await _speech.cancel();
+    // Only cancel if an existing session is still active
+    if (_speech.isListening) {
+      try {
+        await _speech.cancel();
+      } catch (e) {
+        debugPrint('[STT] cancel() exception: $e');
+      }
+    }
 
-    final isEnglishExpected = _notifier.isSwapped || _notifier.isAiMode || _notifier.isSentenceTranslationMode;
-    final targetLocaleId = isEnglishExpected ? _englishLocaleId : _vietnameseLocaleId;
-    print('[STT] Listening started. Target locale: $targetLocaleId (English expected: $isEnglishExpected)');
-
-    await _speech.listen(
-      onResult: (result) {
-        if (!mounted) return;
-        setState(() {
-          final words = result.recognizedWords.trim();
-          
-          _handleSpeechResult(words);
-          
-          if (result.finalResult) {
-            final last = _lastRecognizedWords.trim();
-            if (last.isNotEmpty) {
-              if (_sessionAccumulatedText.isEmpty) {
-                _sessionAccumulatedText = last;
-              } else {
-                _sessionAccumulatedText = '$_sessionAccumulatedText $last';
-              }
-            }
-            _lastRecognizedWords = '';
-          }
-          
-          List<String> parts = [];
-          if (originalText.isNotEmpty) parts.add(originalText);
-          if (_sessionAccumulatedText.isNotEmpty) parts.add(_sessionAccumulatedText);
-          
-          final activeWords = _lastRecognizedWords.trim();
-          if (activeWords.isNotEmpty) parts.add(activeWords);
-          
-          _answerCtrl.text = parts.join(' ');
-          _answerCtrl.selection =
-              TextSelection.collapsed(offset: _answerCtrl.text.length);
-        });
-      },
-      listenOptions: SpeechListenOptions(
-        listenFor: const Duration(seconds: 60),
-        pauseFor: const Duration(seconds: 10),
-        cancelOnError: true,
-        localeId: targetLocaleId,
-        listenMode: ListenMode.dictation,
-      ),
+    final isEnglishExpected = _notifier.isSwapped ||
+        _notifier.isAiMode ||
+        _notifier.isSentenceTranslationMode;
+    final targetLocaleId =
+        isEnglishExpected ? _englishLocaleId : _vietnameseLocaleId;
+    debugPrint(
+      '[STT] Listening started. Target locale: $targetLocaleId (English expected: $isEnglishExpected)',
     );
+
+    if (mounted) {
+      setState(() {
+        _isListening = true;
+        _speechError = null;
+      });
+    }
+
+    try {
+      await _speech.listen(
+        onResult: (result) {
+          if (!mounted) return;
+          setState(() {
+            final words = result.recognizedWords.trim();
+
+            _handleSpeechResult(words);
+
+            if (result.finalResult) {
+              final last = _lastRecognizedWords.trim();
+              if (last.isNotEmpty) {
+                if (_sessionAccumulatedText.isEmpty) {
+                  _sessionAccumulatedText = last;
+                } else {
+                  _sessionAccumulatedText = '$_sessionAccumulatedText $last';
+                }
+              }
+              _lastRecognizedWords = '';
+            }
+
+            List<String> parts = [];
+            if (originalText.isNotEmpty) parts.add(originalText);
+            if (_sessionAccumulatedText.isNotEmpty) {
+              parts.add(_sessionAccumulatedText);
+            }
+
+            final activeWords = _lastRecognizedWords.trim();
+            if (activeWords.isNotEmpty) parts.add(activeWords);
+
+            _answerCtrl.text = parts.join(' ');
+            _answerCtrl.selection =
+                TextSelection.collapsed(offset: _answerCtrl.text.length);
+          });
+        },
+        listenOptions: SpeechListenOptions(
+          listenFor: const Duration(seconds: 60),
+          pauseFor: const Duration(seconds: 10),
+          cancelOnError: true,
+          localeId: targetLocaleId,
+          listenMode: ListenMode.dictation,
+        ),
+      );
+    } catch (e) {
+      debugPrint('[STT] listen() exception: $e');
+      if (mounted) {
+        setState(() {
+          _isListening = false;
+          _speechError = 'Could not start voice input: $e';
+        });
+      }
+    }
   }
 
   void _handleSpeechResult(String currentWords) {
@@ -668,10 +758,55 @@ class _PracticePageState extends State<PracticePage>
                                         _VoiceButton(
                                           isListening: _isListening,
                                           isReady: _speechReady,
+                                          isInitializing: _isInitializingSpeech,
                                           onTap: _toggleListening,
                                         ),
                                       ],
                                     ),
+                                    if (_isListening || _speechError != null) ...[
+                                      const SizedBox(height: 8),
+                                      Row(
+                                        mainAxisAlignment: MainAxisAlignment.center,
+                                        children: [
+                                          if (_isListening) ...[
+                                            Container(
+                                              width: 8,
+                                              height: 8,
+                                              decoration: const BoxDecoration(
+                                                color: AppColors.error,
+                                                shape: BoxShape.circle,
+                                              ),
+                                            ),
+                                            const SizedBox(width: 8),
+                                            const Text(
+                                              'Listening… speak now',
+                                              style: TextStyle(
+                                                fontSize: 12,
+                                                color: AppColors.error,
+                                                fontWeight: FontWeight.w500,
+                                              ),
+                                            ),
+                                          ] else if (_speechError != null) ...[
+                                            const Icon(
+                                              Icons.mic_off_rounded,
+                                              size: 14,
+                                              color: AppColors.error,
+                                            ),
+                                            const SizedBox(width: 6),
+                                            Flexible(
+                                              child: Text(
+                                                _speechError!,
+                                                style: const TextStyle(
+                                                  fontSize: 12,
+                                                  color: AppColors.error,
+                                                ),
+                                                textAlign: TextAlign.center,
+                                              ),
+                                            ),
+                                          ],
+                                        ],
+                                      ),
+                                    ],
                                     const SizedBox(height: 16),
                                     // ── Actions ───────────────────────────────────────
                                     Wrap(
@@ -880,18 +1015,28 @@ class _CompletionScreen extends StatelessWidget {
 class _VoiceButton extends StatelessWidget {
   final bool isListening;
   final bool isReady;
+  final bool isInitializing;
   final VoidCallback? onTap;
 
   const _VoiceButton({
     required this.isListening,
     required this.isReady,
+    this.isInitializing = false,
     required this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
+    final tooltipMessage = isListening
+        ? 'Stop listening'
+        : isInitializing
+            ? 'Initializing microphone…'
+            : isReady
+                ? 'Speak your answer'
+                : 'Voice input unavailable (click to retry)';
+
     return Tooltip(
-      message: isListening ? 'Stop listening' : 'Speak your answer',
+      message: tooltipMessage,
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 200),
         width: 48,
@@ -907,16 +1052,25 @@ class _VoiceButton extends StatelessWidget {
           ),
         ),
         child: IconButton(
-          onPressed: isReady ? onTap : null,
-          icon: Icon(
-            isListening ? Icons.stop_rounded : Icons.mic_rounded,
-            size: 20,
-            color: isListening
-                ? AppColors.error
-                : isReady
-                    ? AppColors.textSecondary
-                    : AppColors.border,
-          ),
+          onPressed: isInitializing ? null : onTap,
+          icon: isInitializing
+              ? const SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: AppColors.textSecondary,
+                  ),
+                )
+              : Icon(
+                  isListening ? Icons.stop_rounded : Icons.mic_rounded,
+                  size: 20,
+                  color: isListening
+                      ? AppColors.error
+                      : isReady
+                          ? AppColors.textSecondary
+                          : AppColors.textSecondary.withOpacity(0.5),
+                ),
           tooltip: null,
         ),
       ),
